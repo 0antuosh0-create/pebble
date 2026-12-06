@@ -1,0 +1,638 @@
+<Window x:Class="Pebble.UI.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Pebble Settings"
+        Width="468"
+        Height="560"
+        MinWidth="410"
+        MinHeight="380"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        UseLayoutRounding="True">
+    <Window.Resources>
+        <SolidColorBrush x:Key="DlgSurface" Color="#1E1F22"/>
+        <SolidColorBrush x:Key="DlgPill" Color="#282A30"/>
+        <SolidColorBrush x:Key="DlgHover" Color="#32353D"/>
+        <SolidColorBrush x:Key="DlgBorder" Color="#3C404A"/>
+        <SolidColorBrush x:Key="DlgTextPrimary" Color="#E8EAED"/>
+        <SolidColorBrush x:Key="DlgTextSecondary" Color="#A8ADB4"/>
+        <SolidColorBrush x:Key="DlgAccent" Color="#8AB4F8"/>
+        <SolidColorBrush x:Key="DlgAccentFg" Color="#141820"/>
+
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource DlgTextPrimary}"/>
+        </Style>
+
+        <Style TargetType="Button" x:Key="FlatPillButton">
+            <Setter Property="Background" Value="{DynamicResource DlgPill}"/>
+            <Setter Property="Foreground" Value="{DynamicResource DlgTextPrimary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DlgBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource DlgHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource DlgAccent}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.82"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="Button" x:Key="TabPillBtn">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource DlgTextSecondary}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource DlgHover}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="Button" x:Key="AccentButton" BasedOn="{StaticResource FlatPillButton}">
+            <Setter Property="Background" Value="{DynamicResource DlgAccent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource DlgAccentFg}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.9"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.78"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="Button" BasedOn="{StaticResource FlatPillButton}"/>
+
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource DlgPill}"/>
+            <Setter Property="Foreground" Value="{DynamicResource DlgTextPrimary}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource DlgTextPrimary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DlgBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7">
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Margin="6,0"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource DlgAccent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="PasswordBox">
+            <Setter Property="Background" Value="{DynamicResource DlgPill}"/>
+            <Setter Property="Foreground" Value="{DynamicResource DlgTextPrimary}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource DlgTextPrimary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DlgBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="PasswordBox">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7">
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Margin="6,0"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource DlgAccent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource DlgTextPrimary}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent">
+                            <Border x:Name="Box"
+                                    Width="16"
+                                    Height="16"
+                                    CornerRadius="4"
+                                    BorderThickness="1.2"
+                                    Background="{DynamicResource DlgPill}"
+                                    BorderBrush="{DynamicResource DlgBorder}"
+                                    VerticalAlignment="Center"
+                                    Margin="0,0,8,0">
+                                <Path x:Name="CheckMark"
+                                      Width="10"
+                                      Height="10"
+                                      Stretch="Uniform"
+                                      Stroke="{DynamicResource DlgAccentFg}"
+                                      StrokeThickness="2"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      Visibility="Collapsed"
+                                      Data="M2,7 L6,11 L13,3"/>
+                            </Border>
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource DlgAccent}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource DlgAccent}"/>
+                                <Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource DlgAccent}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource DlgAccent}"/>
+                                <Setter TargetName="Box" Property="BorderThickness" Value="1.8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource DlgTextPrimary}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="5" Margin="2,1">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource DlgHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource DlgPill}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{DynamicResource DlgTextPrimary}"/>
+            <Setter Property="Background" Value="{DynamicResource DlgPill}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DlgBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton x:Name="ToggleBtn"
+                                          Focusable="False"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          ClickMode="Press">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="Bd"
+                                                Background="{DynamicResource DlgPill}"
+                                                BorderBrush="{DynamicResource DlgBorder}"
+                                                BorderThickness="1"
+                                                CornerRadius="7"
+                                                Padding="10,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Path Grid.Column="1"
+                                                      Width="9"
+                                                      Height="9"
+                                                      Stretch="Uniform"
+                                                      Stroke="{DynamicResource DlgTextSecondary}"
+                                                      StrokeThickness="1.7"
+                                                      StrokeStartLineCap="Round"
+                                                      StrokeEndLineCap="Round"
+                                                      VerticalAlignment="Center"
+                                                      Data="M4,8 L10,14 L16,8"/>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource DlgHover}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              VerticalAlignment="Center"
+                                              Margin="10,0,28,0"/>
+                            <Popup x:Name="Popup"
+                                   Placement="Bottom"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}"
+                                   AllowsTransparency="True"
+                                   Focusable="False"
+                                   PopupAnimation="Fade">
+                                <Border Background="{DynamicResource DlgSurface}"
+                                        BorderBrush="{DynamicResource DlgBorder}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Margin="0,3,0,0"
+                                        Padding="2"
+                                        MinWidth="{TemplateBinding ActualWidth}"
+                                        MaxHeight="220">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header + Category Tabs -->
+        <Border Grid.Row="0" Padding="20,16,20,10" BorderThickness="0,0,0,1" x:Name="HeaderBorder">
+            <StackPanel>
+                <TextBlock x:Name="TitleText" Text="Pebble Settings" FontSize="18" FontWeight="SemiBold"/>
+                <TextBlock x:Name="SubtitleText" Text="Minimal desktop companion · Local preferences" FontSize="11.5" Margin="0,2,0,10"/>
+                <Border x:Name="TabRailBorder" CornerRadius="10" Padding="3">
+                    <UniformGrid Columns="4">
+                        <Button x:Name="NavAppearanceBtn" Style="{StaticResource TabPillBtn}" Content="Appearance" Click="NavAppearanceBtn_Click"/>
+                        <Button x:Name="NavBehaviorBtn" Style="{StaticResource TabPillBtn}" Content="Behavior" Click="NavBehaviorBtn_Click"/>
+                        <Button x:Name="NavModulesBtn" Style="{StaticResource TabPillBtn}" Content="Modules" Click="NavModulesBtn_Click"/>
+                        <Button x:Name="NavAdvancedBtn" Style="{StaticResource TabPillBtn}" Content="Advanced" Click="NavAdvancedBtn_Click"/>
+                    </UniformGrid>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- Tab Body -->
+        <ScrollViewer x:Name="BodyScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="20,14,14,14">
+            <ScrollViewer.Resources>
+                <Style TargetType="ScrollBar">
+                    <Setter Property="Stylus.IsFlicksEnabled" Value="False"/>
+                    <Setter Property="Width" Value="5"/>
+                    <Setter Property="MinWidth" Value="5"/>
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ScrollBar">
+                                <Grid Background="Transparent" Margin="0,4,2,4">
+                                    <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                        <Track.DecreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" IsHitTestVisible="False"/>
+                                        </Track.DecreaseRepeatButton>
+                                        <Track.Thumb>
+                                            <Thumb>
+                                                <Thumb.Template>
+                                                    <ControlTemplate TargetType="Thumb">
+                                                        <Border x:Name="ThumbBar" Background="#4888929E" CornerRadius="2"/>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="ThumbBar" Property="Background" Value="#8888929E"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                        </Track.Thumb>
+                                        <Track.IncreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" IsHitTestVisible="False"/>
+                                        </Track.IncreaseRepeatButton>
+                                    </Track>
+                                </Grid>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </ScrollViewer.Resources>
+            <StackPanel Margin="0,0,6,0">
+
+                <!-- TAB 1: APPEARANCE -->
+                <StackPanel x:Name="TabAppearance" Visibility="Visible">
+                    <TextBlock x:Name="SecAppearance" Text="VISUAL STYLE" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+                    <DockPanel Margin="0,4">
+                        <TextBlock Text="Default View" VerticalAlignment="Center" Width="135"/>
+                        <ComboBox x:Name="ModeCombo" Height="30">
+                            <ComboBoxItem Content="Compact"/>
+                            <ComboBoxItem Content="Expanded"/>
+                        </ComboBox>
+                    </DockPanel>
+
+                    <DockPanel Margin="0,6">
+                        <TextBlock Text="Theme" VerticalAlignment="Center" Width="135"/>
+                        <ComboBox x:Name="ThemeCombo" Height="30">
+                            <ComboBoxItem Content="Match Windows"/>
+                            <ComboBoxItem Content="Light (Paper)"/>
+                            <ComboBoxItem Content="Dark (Slate)"/>
+                        </ComboBox>
+                    </DockPanel>
+
+                    <DockPanel Margin="0,6">
+                        <TextBlock Text="Widget Scale" VerticalAlignment="Center" Width="135"/>
+                        <ComboBox x:Name="ScaleCombo" Height="30">
+                            <ComboBoxItem Content="90% (Compact)"/>
+                            <ComboBoxItem Content="100% (Default)"/>
+                            <ComboBoxItem Content="115% (Comfortable)"/>
+                            <ComboBoxItem Content="125% (Large)"/>
+                        </ComboBox>
+                    </DockPanel>
+
+                    <DockPanel Margin="0,6">
+                        <TextBlock Text="Header Date" VerticalAlignment="Center" Width="135"/>
+                        <ComboBox x:Name="CalendarModeCombo" Height="30">
+                            <ComboBoxItem Content="Gregorian + Jalali"/>
+                            <ComboBoxItem Content="Jalali (شمسی)"/>
+                            <ComboBoxItem Content="Gregorian only"/>
+                        </ComboBox>
+                    </DockPanel>
+
+                    <DockPanel Margin="0,10,0,6">
+                        <TextBlock Text="Surface Opacity" VerticalAlignment="Center" Width="135"/>
+                        <TextBlock x:Name="OpacityPctText" Text="94%" DockPanel.Dock="Right" Width="42" TextAlignment="Right" VerticalAlignment="Center"/>
+                        <Slider x:Name="OpacitySlider" Minimum="0.55" Maximum="1.0" TickFrequency="0.05" IsSnapToTickEnabled="False" VerticalAlignment="Center" ValueChanged="OpacitySlider_ValueChanged"/>
+                    </DockPanel>
+
+                    <CheckBox x:Name="PersonalityCheck" Content="Show subtle contextual whispers" Margin="0,8,0,4"/>
+
+                    <Rectangle x:Name="SepAppearance" Height="1" Margin="0,14,0,12"/>
+
+                    <TextBlock x:Name="SecPosition" Text="POSITION" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="SnapTopRightBtn" Content="Snap Top-Right" Padding="11,6" Margin="0,0,8,0" Click="SnapTopRightBtn_Click"/>
+                        <Button x:Name="SnapBottomRightBtn" Content="Snap Bottom-Right" Padding="11,6" Margin="0,0,8,0" Click="SnapBottomRightBtn_Click"/>
+                        <Button x:Name="PrimaryMonitorBtn" Content="Reset Position" Padding="11,6" Click="PrimaryMonitorBtn_Click" ToolTip="Restore default top-right position on primary display (Ctrl+Alt+R)"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- TAB 2: BEHAVIOR -->
+                <StackPanel x:Name="TabBehavior" Visibility="Collapsed">
+                    <TextBlock x:Name="SecWindow" Text="WINDOW &amp; STARTUP" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+                    <DockPanel Margin="0,4">
+                        <TextBlock Text="Window Layer" VerticalAlignment="Center" Width="135"/>
+                        <ComboBox x:Name="LayerCombo" Height="30">
+                            <ComboBoxItem Content="Always on Desktop (Behind windows)"/>
+                            <ComboBoxItem Content="Floating (Standard)"/>
+                            <ComboBoxItem Content="Always on Top"/>
+                        </ComboBox>
+                    </DockPanel>
+
+                    <DockPanel Margin="0,6">
+                        <TextBlock Text="Telemetry Cadence" VerticalAlignment="Center" Width="135"/>
+                        <ComboBox x:Name="CadenceCombo" Height="30">
+                            <ComboBoxItem Content="Snappy (1s)"/>
+                            <ComboBoxItem Content="Balanced (2s)"/>
+                            <ComboBoxItem Content="Power Saver (4s)"/>
+                        </ComboBox>
+                    </DockPanel>
+
+                    <CheckBox x:Name="AutoStartCheck" Content="Start with Windows" Margin="0,10,0,4"/>
+                    <TextBlock x:Name="StartupNoteText" Text="" FontSize="11" Margin="24,0,0,4" Visibility="Collapsed" TextWrapping="Wrap"/>
+                    <CheckBox x:Name="AutoHideFullscreenCheck" Content="Auto-hide while fullscreen games or videos run" Margin="0,4"/>
+                    <CheckBox x:Name="ClickThroughCheck" Content="Click-through mode (toggle anytime with Ctrl+Shift+P)" Margin="0,4"/>
+
+                    <Rectangle x:Name="SepBehavior" Height="1" Margin="0,14,0,12"/>
+
+                    <TextBlock x:Name="SecHotkeys" Text="GLOBAL SHORTCUTS" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+                    <DockPanel Margin="0,4">
+                        <TextBlock Text="Show / Hide Widget" VerticalAlignment="Center" Width="135"/>
+                        <ComboBox x:Name="ShowHideHotkeyCombo" Height="30">
+                            <ComboBoxItem Content="Ctrl + Alt + Space"/>
+                            <ComboBoxItem Content="Ctrl + Shift + Space"/>
+                            <ComboBoxItem Content="Win + Alt + Space"/>
+                            <ComboBoxItem Content="Ctrl + F12"/>
+                        </ComboBox>
+                    </DockPanel>
+                    <DockPanel Margin="0,4">
+                        <TextBlock Text="Expand / Collapse" VerticalAlignment="Center" Width="135"/>
+                        <ComboBox x:Name="ExpandHotkeyCombo" Height="30">
+                            <ComboBoxItem Content="Ctrl + Alt + E"/>
+                            <ComboBoxItem Content="Ctrl + Shift + E"/>
+                            <ComboBoxItem Content="Win + Alt + E"/>
+                            <ComboBoxItem Content="Ctrl + F11"/>
+                        </ComboBox>
+                    </DockPanel>
+                    <TextBlock x:Name="HotkeyStatusText" Text="" FontSize="11" Margin="0,4,0,4" Visibility="Collapsed" TextWrapping="Wrap"/>
+
+                    <Border x:Name="ShortcutSummaryCard" CornerRadius="9" Padding="11,8" Margin="0,8,0,6">
+                        <StackPanel>
+                            <DockPanel Margin="0,2">
+                                <TextBlock x:Name="ExpandShortcutLbl" Text="Expand / Collapse" FontSize="11.5"/>
+                                <TextBlock x:Name="ExpandShortcutVal" Text="Ctrl + Alt + E" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Right" DockPanel.Dock="Right"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,2">
+                                <TextBlock x:Name="ResetShortcutLbl" Text="Reset position" FontSize="11.5"/>
+                                <TextBlock x:Name="ResetShortcutVal" Text="Ctrl + Alt + R" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Right" DockPanel.Dock="Right"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,2">
+                                <TextBlock x:Name="ClickThroughHintText" Text="Click-through toggle" FontSize="11.5"/>
+                                <TextBlock x:Name="ClickThroughShortcutVal" Text="Ctrl + Shift + P" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Right" DockPanel.Dock="Right"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <CheckBox x:Name="MediaHotkeyCheck" Content="Enable global Play / Pause shortcut (Ctrl + Alt + M)" Margin="0,6,0,4"/>
+                </StackPanel>
+
+                <!-- TAB 3: MODULES & MEDIA -->
+                <StackPanel x:Name="TabModules" Visibility="Collapsed">
+                    <TextBlock x:Name="SecModules" Text="VISIBLE SECTIONS" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <WrapPanel>
+                        <CheckBox x:Name="ModWeatherCheck" Content="Weather (Tehran)" Width="195" Margin="0,4"/>
+                        <CheckBox x:Name="ModMediaCheck" Content="Now Playing (SMTC)" Width="195" Margin="0,4"/>
+                        <CheckBox x:Name="ModQuickActionsCheck" Content="Quick Actions strip" Width="195" Margin="0,4"/>
+                        <CheckBox x:Name="ModCalendarCheck" Content="Jalali Calendar" Width="195" Margin="0,4"/>
+                        <CheckBox x:Name="ModSystemCheck" Content="System Telemetry" Width="195" Margin="0,4"/>
+                        <CheckBox x:Name="ModProcessesCheck" Content="Active Processes" Width="195" Margin="0,4"/>
+                        <CheckBox x:Name="ModDevCheck" Content="Terminal &amp; Dev" Width="195" Margin="0,4"/>
+                        <CheckBox x:Name="ModAiCheck" Content="AI / API Usage" Width="195" Margin="0,4"/>
+                        <CheckBox x:Name="ModInternetCheck" Content="Internet &amp; Speed" Width="195" Margin="0,4"/>
+                    </WrapPanel>
+
+                    <Rectangle x:Name="SepMusic" Height="1" Margin="0,14,0,12"/>
+
+                    <TextBlock x:Name="SecMusic" Text="NOW PLAYING (WINDOWS SMTC)" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,8"/>
+
+                    <DockPanel Margin="0,4,0,6">
+                        <TextBlock Text="Preferred Player" VerticalAlignment="Center" Width="135"/>
+                        <ComboBox x:Name="MediaSourceCombo" Height="30">
+                            <ComboBoxItem Content="Auto (active playback)"/>
+                            <ComboBoxItem Content="Spotify"/>
+                            <ComboBoxItem Content="Microsoft Edge"/>
+                            <ComboBoxItem Content="Google Chrome"/>
+                            <ComboBoxItem Content="VLC"/>
+                            <ComboBoxItem Content="Windows Media Player"/>
+                        </ComboBox>
+                    </DockPanel>
+
+                    <CheckBox x:Name="MediaControlsCheck" Content="Show playback controls (Prev / Play-Pause / Next / ±10s)" Margin="0,4"/>
+                    <CheckBox x:Name="MediaTimelineCheck" Content="Show seekbar &amp; elapsed / remaining time" Margin="0,4"/>
+                    <CheckBox x:Name="MediaExtraCheck" Content="Show Shuffle &amp; Repeat toggles (when player supports)" Margin="0,4"/>
+                    <CheckBox x:Name="MasterVolCheck" Content="Show compact System Mute &amp; Volume control" Margin="0,4"/>
+                    <CheckBox x:Name="AlbumArtCheck" Content="Show album artwork thumbnail" Margin="0,4"/>
+                    <CheckBox x:Name="MediaInCompactCheck" Content="Show mini player &amp; progress bar in Compact Mode" Margin="0,4"/>
+                    <CheckBox x:Name="HideMediaIdleCheck" Content="Hide Now Playing section when idle" Margin="0,4"/>
+
+                    <Rectangle x:Name="SepWeather" Height="1" Margin="0,14,0,12"/>
+
+                    <TextBlock x:Name="SecWeather" Text="WEATHER &amp; TELEMETRY OPTIONS" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <TextBlock x:Name="TehranWeatherNote" Text="Weather location: Tehran, Iran (Open-Meteo)" FontSize="11.5" Margin="0,0,0,6"/>
+                    <CheckBox x:Name="FahrenheitCheck" Content="Use Fahrenheit (°F)" Margin="0,4"/>
+                    <CheckBox x:Name="ShowPublicIpCheck" Content="Show public IP in Internet section" Margin="0,4"/>
+                    <CheckBox x:Name="ShowAllDisksCheck" Content="Show all fixed drives (not just C:)" Margin="0,4"/>
+                </StackPanel>
+
+                <!-- TAB 4: ADVANCED -->
+                <StackPanel x:Name="TabAdvanced" Visibility="Collapsed">
+                    <TextBlock x:Name="SecAi" Text="AI &amp; API PROVIDERS (LOCAL STORAGE)" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="AiNoteText" Text="Stored locally in %LocalAppData%\Pebble\secrets.local.json. Never reports simulated figures." FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+
+                    <TextBlock Text="Ollama URL (Local)" FontSize="11.5" Margin="0,4,0,3"/>
+                    <TextBox x:Name="OllamaUrlBox" Height="28"/>
+
+                    <TextBlock Text="OpenRouter API Key (optional)" FontSize="11.5" Margin="0,8,0,3"/>
+                    <PasswordBox x:Name="OpenRouterKeyBox" Height="28"/>
+
+                    <TextBlock Text="OpenAI Admin Key (optional, sk-admin-...)" FontSize="11.5" Margin="0,8,0,3"/>
+                    <PasswordBox x:Name="OpenAiKeyBox" Height="28"/>
+
+                    <TextBlock Text="Anthropic Admin Key (optional, sk-ant-admin-...)" FontSize="11.5" Margin="0,8,0,3"/>
+                    <PasswordBox x:Name="AnthropicKeyBox" Height="28"/>
+
+                    <CheckBox x:Name="LocalLogsCheck" Content="Read today's local CLI session logs (~/.claude, ~/.codex)" Margin="0,10,0,4"/>
+
+                    <Rectangle x:Name="SepAdv" Height="1" Margin="0,14,0,12"/>
+
+                    <TextBlock x:Name="SecDiag" Text="DIAGNOSTICS &amp; MAINTENANCE" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <Border x:Name="DiagCardBorder" CornerRadius="10" Padding="12,10" Margin="0,0,0,10">
+                        <StackPanel>
+                            <DockPanel Margin="0,2">
+                                <TextBlock Text="GPU Backend" FontSize="11.5" x:Name="DiagGpuLbl"/>
+                                <TextBlock x:Name="DiagGpuVal" Text="NVML" FontSize="11.5" HorizontalAlignment="Right" DockPanel.Dock="Right"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,2">
+                                <TextBlock Text="Active SMTC Sessions" FontSize="11.5" x:Name="DiagMediaLbl"/>
+                                <TextBlock x:Name="DiagMediaVal" Text="None" FontSize="11.5" HorizontalAlignment="Right" DockPanel.Dock="Right" TextTrimming="CharacterEllipsis" MaxWidth="220"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,2">
+                                <TextBlock Text="Network Reachability" FontSize="11.5" x:Name="DiagNetLbl"/>
+                                <TextBlock x:Name="DiagNetVal" Text="Pending" FontSize="11.5" HorizontalAlignment="Right" DockPanel.Dock="Right"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,2">
+                                <TextBlock Text="Show / Hide Hotkey" FontSize="11.5" x:Name="DiagHotkeyLbl"/>
+                                <TextBlock x:Name="DiagHotkeyVal" Text="Registered" FontSize="11.5" HorizontalAlignment="Right" DockPanel.Dock="Right"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,2">
+                                <TextBlock Text="Expand / Collapse Hotkey" FontSize="11.5" x:Name="DiagExpandHotkeyLbl"/>
+                                <TextBlock x:Name="DiagExpandHotkeyVal" Text="Registered" FontSize="11.5" HorizontalAlignment="Right" DockPanel.Dock="Right"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,2">
+                                <TextBlock Text="Reset Position Hotkey" FontSize="11.5" x:Name="DiagResetHotkeyLbl"/>
+                                <TextBlock x:Name="DiagResetHotkeyVal" Text="Registered" FontSize="11.5" HorizontalAlignment="Right" DockPanel.Dock="Right"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="ClearCacheBtn" Content="Clear Caches &amp; Refresh" Padding="11,6" Margin="0,0,8,0" Click="ClearCacheBtn_Click"/>
+                        <Button x:Name="OpenConfigBtn" Content="Open Config Folder" Padding="11,6" Click="OpenConfigBtn_Click"/>
+                    </StackPanel>
+                    <TextBlock x:Name="CacheFeedbackText" Text="" FontSize="11" Margin="0,6,0,0" Visibility="Collapsed"/>
+                </StackPanel>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Footer -->
+        <Border Grid.Row="2" Padding="20,12" BorderThickness="0,1,0,0" x:Name="FooterBorder">
+            <DockPanel LastChildFill="True">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
+                    <Button x:Name="CancelBtn" Content="Cancel" IsCancel="True" Padding="14,6" Margin="0,0,8,0" Click="CancelBtn_Click"/>
+                    <Button x:Name="SaveBtn" Style="{StaticResource AccentButton}" Content="Save" Padding="18,6" Click="SaveBtn_Click"/>
+                </StackPanel>
+                <TextBlock x:Name="ConfigPathHint" Text="Ctrl+Alt+Space · Ctrl+Alt+E · Ctrl+Alt+R" FontSize="11" VerticalAlignment="Center" Margin="0,0,12,0" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>
