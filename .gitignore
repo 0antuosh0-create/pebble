@@ -8,17 +8,24 @@ obj/
 *.sln.docstates
 *.cache
 *.pdb
+*.dmp
 
-# Local user runtime secrets / preferences
+# Local user runtime secrets, preferences & workspace data
 settings.json
 secrets.json
 *.local.json
+clipboard_history.json
+notes.json
+scratchpad.md
 .env
 .env.*
 
-# Logs & temporary files
+# Logs, shortcuts, generated icons & temporary files
 *.log
+*.log.old
 *.tmp
 *.bak
+*.lnk
+*.ico
 Thumbs.db
 Desktop.ini
