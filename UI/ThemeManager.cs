@@ -12,6 +12,7 @@ namespace Pebble.UI
         public SolidColorBrush SurfaceBrush { get; set; }
         public SolidColorBrush ShadowBrush { get; set; }
         public SolidColorBrush BorderBrush { get; set; }
+        public SolidColorBrush CardHoverBorder { get; set; }
         public SolidColorBrush DividerBrush { get; set; }
         public SolidColorBrush HoverBrush { get; set; }
         public SolidColorBrush TrackBrush { get; set; }
@@ -79,66 +80,70 @@ namespace Pebble.UI
 
             if (dark)
             {
-                Color baseColor = Color.FromRgb(24, 25, 29);
+                // Slate — calm layered charcoal with readable contrast, no pure black
+                Color baseColor = Color.FromRgb(26, 27, 31);
                 return new PebblePalette
                 {
                     IsDark = true,
                     SurfaceBase = baseColor,
                     SurfaceBrush = Freeze(Color.FromArgb(alpha, baseColor.R, baseColor.G, baseColor.B)),
-                    ShadowBrush = Freeze(Color.FromArgb(52, 0, 0, 0)),
-                    BorderBrush = Freeze(Color.FromArgb(230, 48, 52, 60)),
-                    DividerBrush = Freeze(Color.FromArgb(150, 44, 48, 56)),
-                    HoverBrush = Freeze(Color.FromRgb(42, 46, 54)),
-                    TrackBrush = Freeze(Color.FromRgb(42, 46, 54)),
-                    TextPrimary = Freeze(Color.FromRgb(236, 238, 242)),
-                    TextSecondary = Freeze(Color.FromRgb(166, 172, 182)),
-                    TextMuted = Freeze(Color.FromRgb(120, 126, 138)),
-                    Accent = Freeze(Color.FromRgb(118, 170, 248)),
-                    AccentTint = Freeze(Color.FromArgb(34, 118, 170, 248)),
-                    DotGood = Freeze(Color.FromRgb(110, 200, 140)),
-                    DotWarn = Freeze(Color.FromRgb(244, 194, 86)),
-                    DotAlert = Freeze(Color.FromRgb(238, 116, 108)),
-                    WarnTint = Freeze(Color.FromArgb(34, 244, 194, 86)),
-                    AlertTint = Freeze(Color.FromArgb(34, 238, 116, 108)),
-                    CodeText = Freeze(Color.FromRgb(176, 162, 246)),
-                    CodeTint = Freeze(Color.FromArgb(32, 176, 162, 246)),
-                    UrlText = Freeze(Color.FromRgb(108, 198, 212)),
-                    UrlTint = Freeze(Color.FromArgb(30, 108, 198, 212)),
-                    PillBg = Freeze(Color.FromRgb(34, 37, 44)),
-                    InputBg = Freeze(Color.FromRgb(20, 22, 26)),
-                    InputBorder = Freeze(Color.FromRgb(54, 58, 68))
+                    ShadowBrush = Freeze(Color.FromArgb(56, 0, 0, 0)),
+                    BorderBrush = Freeze(Color.FromArgb(230, 50, 55, 65)),
+                    CardHoverBorder = Freeze(Color.FromArgb(235, 72, 80, 96)),
+                    DividerBrush = Freeze(Color.FromArgb(165, 44, 49, 58)),
+                    HoverBrush = Freeze(Color.FromRgb(45, 49, 58)),
+                    TrackBrush = Freeze(Color.FromRgb(44, 48, 57)),
+                    TextPrimary = Freeze(Color.FromRgb(237, 239, 243)),
+                    TextSecondary = Freeze(Color.FromRgb(176, 183, 194)),
+                    TextMuted = Freeze(Color.FromRgb(139, 147, 162)),
+                    Accent = Freeze(Color.FromRgb(123, 176, 255)),
+                    AccentTint = Freeze(Color.FromArgb(30, 123, 176, 255)),
+                    DotGood = Freeze(Color.FromRgb(110, 204, 142)),
+                    DotWarn = Freeze(Color.FromRgb(244, 196, 92)),
+                    DotAlert = Freeze(Color.FromRgb(240, 122, 114)),
+                    WarnTint = Freeze(Color.FromArgb(32, 244, 196, 92)),
+                    AlertTint = Freeze(Color.FromArgb(32, 240, 122, 114)),
+                    CodeText = Freeze(Color.FromRgb(184, 170, 250)),
+                    CodeTint = Freeze(Color.FromArgb(30, 184, 170, 250)),
+                    UrlText = Freeze(Color.FromRgb(108, 202, 218)),
+                    UrlTint = Freeze(Color.FromArgb(28, 108, 202, 218)),
+                    PillBg = Freeze(Color.FromRgb(35, 38, 45)),
+                    InputBg = Freeze(Color.FromRgb(21, 23, 27)),
+                    InputBorder = Freeze(Color.FromRgb(54, 59, 70))
                 };
             }
             else
             {
-                Color baseColor = Color.FromRgb(251, 251, 250);
+                // Paper — warm off-white editorial surface with soft layered contrast, no harsh pure-white slabs
+                Color baseColor = Color.FromRgb(248, 248, 246);
                 return new PebblePalette
                 {
                     IsDark = false,
                     SurfaceBase = baseColor,
                     SurfaceBrush = Freeze(Color.FromArgb(alpha, baseColor.R, baseColor.G, baseColor.B)),
-                    ShadowBrush = Freeze(Color.FromArgb(20, 0, 0, 0)),
-                    BorderBrush = Freeze(Color.FromArgb(235, 220, 224, 231)),
-                    DividerBrush = Freeze(Color.FromArgb(190, 228, 232, 238)),
-                    HoverBrush = Freeze(Color.FromRgb(238, 241, 245)),
-                    TrackBrush = Freeze(Color.FromRgb(228, 232, 238)),
-                    TextPrimary = Freeze(Color.FromRgb(26, 29, 34)),
-                    TextSecondary = Freeze(Color.FromRgb(86, 92, 102)),
-                    TextMuted = Freeze(Color.FromRgb(124, 130, 140)),
-                    Accent = Freeze(Color.FromRgb(24, 104, 219)),
-                    AccentTint = Freeze(Color.FromArgb(22, 24, 104, 219)),
-                    DotGood = Freeze(Color.FromRgb(28, 136, 62)),
-                    DotWarn = Freeze(Color.FromRgb(196, 104, 0)),
-                    DotAlert = Freeze(Color.FromRgb(210, 44, 34)),
-                    WarnTint = Freeze(Color.FromArgb(22, 216, 124, 0)),
-                    AlertTint = Freeze(Color.FromArgb(20, 210, 44, 34)),
-                    CodeText = Freeze(Color.FromRgb(98, 64, 186)),
-                    CodeTint = Freeze(Color.FromArgb(20, 98, 64, 186)),
-                    UrlText = Freeze(Color.FromRgb(14, 118, 140)),
-                    UrlTint = Freeze(Color.FromArgb(20, 14, 118, 140)),
-                    PillBg = Freeze(Color.FromRgb(242, 244, 247)),
-                    InputBg = Freeze(Color.FromRgb(255, 255, 255)),
-                    InputBorder = Freeze(Color.FromRgb(212, 216, 224))
+                    ShadowBrush = Freeze(Color.FromArgb(22, 0, 0, 0)),
+                    BorderBrush = Freeze(Color.FromArgb(235, 216, 220, 228)),
+                    CardHoverBorder = Freeze(Color.FromArgb(240, 184, 192, 206)),
+                    DividerBrush = Freeze(Color.FromArgb(200, 226, 230, 236)),
+                    HoverBrush = Freeze(Color.FromRgb(231, 234, 240)),
+                    TrackBrush = Freeze(Color.FromRgb(225, 229, 236)),
+                    TextPrimary = Freeze(Color.FromRgb(24, 28, 34)),
+                    TextSecondary = Freeze(Color.FromRgb(78, 85, 99)),
+                    TextMuted = Freeze(Color.FromRgb(104, 112, 126)),
+                    Accent = Freeze(Color.FromRgb(24, 102, 216)),
+                    AccentTint = Freeze(Color.FromArgb(20, 24, 102, 216)),
+                    DotGood = Freeze(Color.FromRgb(24, 132, 60)),
+                    DotWarn = Freeze(Color.FromRgb(186, 102, 0)),
+                    DotAlert = Freeze(Color.FromRgb(204, 42, 34)),
+                    WarnTint = Freeze(Color.FromArgb(22, 208, 120, 0)),
+                    AlertTint = Freeze(Color.FromArgb(20, 204, 42, 34)),
+                    CodeText = Freeze(Color.FromRgb(94, 58, 182)),
+                    CodeTint = Freeze(Color.FromArgb(18, 94, 58, 182)),
+                    UrlText = Freeze(Color.FromRgb(12, 112, 134)),
+                    UrlTint = Freeze(Color.FromArgb(18, 12, 112, 134)),
+                    PillBg = Freeze(Color.FromRgb(239, 241, 245)),
+                    InputBg = Freeze(Color.FromRgb(253, 253, 252)),
+                    InputBorder = Freeze(Color.FromRgb(207, 212, 222))
                 };
             }
         }

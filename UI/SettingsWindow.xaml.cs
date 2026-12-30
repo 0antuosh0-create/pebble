@@ -99,6 +99,7 @@ namespace Pebble.UI
 
             Resources["DlgSurface"] = surfaceBrush;
             Resources["DlgPill"] = p.PillBg;
+            Resources["DlgInputBg"] = p.InputBg;
             Resources["DlgHover"] = p.HoverBrush;
             Resources["DlgBorder"] = borderBrush;
             Resources["DlgTextPrimary"] = p.TextPrimary;
@@ -113,9 +114,16 @@ namespace Pebble.UI
             HeaderBorder.BorderBrush = p.DividerBrush;
             FooterBorder.BorderBrush = p.DividerBrush;
             TabRailBorder.Background = p.PillBg;
+            TabRailBorder.BorderBrush = p.DividerBrush;
             DiagCardBorder.Background = p.PillBg;
+            DiagCardBorder.BorderBrush = p.DividerBrush;
+            DiagCardBorder.BorderThickness = new Thickness(1);
             ShortcutSummaryCard.Background = p.PillBg;
+            ShortcutSummaryCard.BorderBrush = p.DividerBrush;
+            ShortcutSummaryCard.BorderThickness = new Thickness(1);
             AdvisorIgnoredCard.Background = p.PillBg;
+            AdvisorIgnoredCard.BorderBrush = p.DividerBrush;
+            AdvisorIgnoredCard.BorderThickness = new Thickness(1);
 
             SecAppearance.Foreground = p.Accent;
             SecPosition.Foreground = p.Accent;

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -57,7 +58,39 @@ namespace Pebble.UI
         private string _lastElapsed = string.Empty;
         private string _lastRemaining = string.Empty;
         private MediaSessionCardItem _latestCard;
+        private PebblePalette _palette;
+        private bool _isPrimary;
         private readonly MediaSessionCardCallbacks _callbacks;
+        private static readonly ControlTemplate TransportBtnTemplate = CreateTransportBtnTemplate();
+
+        private static ControlTemplate CreateTransportBtnTemplate()
+        {
+            ControlTemplate tpl = new ControlTemplate(typeof(Button));
+            FrameworkElementFactory bd = new FrameworkElementFactory(typeof(Border), "Bg");
+            bd.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
+            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+            bd.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Button.PaddingProperty));
+
+            FrameworkElementFactory cp = new FrameworkElementFactory(typeof(ContentPresenter));
+            cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            bd.AppendChild(cp);
+            tpl.VisualTree = bd;
+
+            Trigger hover = new Trigger { Property = Button.IsMouseOverProperty, Value = true };
+            hover.Setters.Add(new Setter(Border.BackgroundProperty, new Binding("Tag") { RelativeSource = RelativeSource.TemplatedParent }, "Bg"));
+            tpl.Triggers.Add(hover);
+
+            Trigger pressed = new Trigger { Property = Button.IsPressedProperty, Value = true };
+            pressed.Setters.Add(new Setter(UIElement.OpacityProperty, 0.68, "Bg"));
+            tpl.Triggers.Add(pressed);
+
+            Trigger disabled = new Trigger { Property = Button.IsEnabledProperty, Value = false };
+            disabled.Setters.Add(new Setter(UIElement.OpacityProperty, 0.44, "Bg"));
+            tpl.Triggers.Add(disabled);
+
+            return tpl;
+        }
 
         private static Geometry FreezePath(string data)
         {
@@ -75,9 +108,25 @@ namespace Pebble.UI
             {
                 CornerRadius = new CornerRadius(10),
                 BorderThickness = new Thickness(1),
-                Padding = new Thickness(8, 6, 8, 6),
+                Padding = new Thickness(9, 7, 8, 7),
                 Margin = new Thickness(0, 0, 0, 5),
                 Cursor = Cursors.Hand
+            };
+            Root.MouseEnter += delegate
+            {
+                if (_palette != null && _latestCard != null && !_latestCard.IsPlaying)
+                {
+                    Root.BorderBrush = _palette.CardHoverBorder;
+                }
+            };
+            Root.MouseLeave += delegate
+            {
+                if (_palette != null && _latestCard != null)
+                {
+                    Root.BorderBrush = _latestCard.IsPlaying
+                        ? _palette.Accent
+                        : (_isPrimary ? _palette.BorderBrush : _palette.DividerBrush);
+                }
             };
             Root.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e)
             {
@@ -215,9 +264,11 @@ namespace Pebble.UI
             _seekHost.MouseLeftButtonUp += SeekHost_MouseLeftButtonUp;
             outer.Children.Add(_seekHost);
 
-            _timeRow = new DockPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 0) };
+            _timeRow = new DockPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 1.5, 0, 0) };
             _elapsedText = new TextBlock { FontSize = 8.9 };
+            System.Windows.Documents.Typography.SetNumeralAlignment(_elapsedText, FontNumeralAlignment.Tabular);
             _remainingText = new TextBlock { FontSize = 8.9, HorizontalAlignment = HorizontalAlignment.Right };
+            System.Windows.Documents.Typography.SetNumeralAlignment(_remainingText, FontNumeralAlignment.Tabular);
             DockPanel.SetDock(_remainingText, Dock.Right);
             _timeRow.Children.Add(_remainingText);
             _timeRow.Children.Add(_elapsedText);
@@ -236,6 +287,7 @@ namespace Pebble.UI
                 Padding = new Thickness(5, 4, 5, 4),
                 Cursor = Cursors.Hand,
                 Focusable = false,
+                Template = TransportBtnTemplate,
                 ToolTip = tooltip
             };
             btn.Click += delegate(object sender, RoutedEventArgs e)
@@ -266,7 +318,13 @@ namespace Pebble.UI
         public void Update(MediaSessionCardItem card, PebblePalette palette, bool isPrimary, bool showControls, bool showTimeline, bool showAlbumArt)
         {
             _latestCard = card;
+            _palette = palette;
+            _isPrimary = isPrimary;
             if (card == null || palette == null) return;
+
+            _prevBtn.Tag = palette.HoverBrush;
+            _playPauseBtn.Tag = palette.HoverBrush;
+            _nextBtn.Tag = palette.HoverBrush;
 
             Root.Background = card.IsPlaying ? palette.AccentTint : palette.PillBg;
             Root.BorderBrush = card.IsPlaying
@@ -342,9 +400,9 @@ namespace Pebble.UI
             _playPauseBtn.IsEnabled = card.CanPlayPause || card.CanPlay || card.CanPause || card.IsPlaying || card.PlaybackState == MediaSessionState.Paused;
 
             _prevIcon.Fill = card.CanSkipPrevious ? palette.TextSecondary : palette.TextMuted;
-            _prevBtn.Opacity = card.CanSkipPrevious ? 1.0 : 0.35;
+            _prevBtn.Opacity = card.CanSkipPrevious ? 1.0 : 0.48;
             _nextIcon.Fill = card.CanSkipNext ? palette.TextSecondary : palette.TextMuted;
-            _nextBtn.Opacity = card.CanSkipNext ? 1.0 : 0.35;
+            _nextBtn.Opacity = card.CanSkipNext ? 1.0 : 0.48;
 
             _playPauseIcon.Data = card.IsPlaying ? PauseGeom : PlayGeom;
             _playPauseIcon.Fill = card.IsPlaying ? palette.Accent : palette.TextPrimary;

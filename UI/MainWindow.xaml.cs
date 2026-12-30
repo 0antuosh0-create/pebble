@@ -1357,10 +1357,12 @@ namespace Pebble.UI
             ScratchpadBox.BorderBrush = _palette.InputBorder;
             ScratchpadBox.Foreground = _palette.TextPrimary;
             ScratchpadBox.CaretBrush = _palette.Accent;
+            ScratchpadBox.Tag = _palette.CardHoverBorder;
             NotesSearchBox.Background = _palette.InputBg;
             NotesSearchBox.BorderBrush = _palette.InputBorder;
             NotesSearchBox.Foreground = _palette.TextPrimary;
             NotesSearchBox.CaretBrush = _palette.Accent;
+            NotesSearchBox.Tag = _palette.CardHoverBorder;
             NotesSearchPlaceholder.Foreground = _palette.TextMuted;
             NoteTimestampsText.Foreground = _palette.TextMuted;
             NoteFormatHintText.Foreground = _palette.TextMuted;
@@ -1385,6 +1387,7 @@ namespace Pebble.UI
             ClipboardSearchBox.BorderBrush = _palette.InputBorder;
             ClipboardSearchBox.Foreground = _palette.TextPrimary;
             ClipboardSearchBox.CaretBrush = _palette.Accent;
+            ClipboardSearchBox.Tag = _palette.CardHoverBorder;
             ClipboardSearchPlaceholder.Foreground = _palette.TextMuted;
             ClipboardClearText.Foreground = _palette.Accent;
             ClipboardClearBtn.Tag = _palette.HoverBrush;
@@ -3255,13 +3258,15 @@ namespace Pebble.UI
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     MaxWidth = 148
                 });
-                nameStack.Children.Add(new TextBlock
+                TextBlock pidTb = new TextBlock
                 {
                     Text = string.Format(" #{0}", p.Pid),
                     FontSize = 9.2,
                     Foreground = _palette.TextMuted,
                     VerticalAlignment = VerticalAlignment.Center
-                });
+                };
+                System.Windows.Documents.Typography.SetNumeralAlignment(pidTb, FontNumeralAlignment.Tabular);
+                nameStack.Children.Add(pidTb);
                 Grid.SetColumn(nameStack, 0);
                 row.Children.Add(nameStack);
 
@@ -3273,6 +3278,7 @@ namespace Pebble.UI
                     Margin = new Thickness(6, 0, 6, 0),
                     VerticalAlignment = VerticalAlignment.Center
                 };
+                System.Windows.Documents.Typography.SetNumeralAlignment(ramTb, FontNumeralAlignment.Tabular);
                 Grid.SetColumn(ramTb, 1);
                 row.Children.Add(ramTb);
 
@@ -3285,12 +3291,13 @@ namespace Pebble.UI
                     HorizontalAlignment = HorizontalAlignment.Right,
                     VerticalAlignment = VerticalAlignment.Center
                 };
+                System.Windows.Documents.Typography.SetNumeralAlignment(cpuTb, FontNumeralAlignment.Tabular);
                 Grid.SetColumn(cpuTb, 2);
                 row.Children.Add(cpuTb);
 
                 itemPanel.Children.Add(row);
 
-                Grid barTrack = new Grid { Height = 2.8, Margin = new Thickness(0, 2, 0, 0) };
+                Grid barTrack = new Grid { Height = 3.0, Margin = new Thickness(0, 2.5, 0, 0) };
                 barTrack.Children.Add(new Border
                 {
                     Background = _palette.TrackBrush,
@@ -4708,13 +4715,21 @@ namespace Pebble.UI
 
                 Border card = new Border
                 {
-                    CornerRadius = new CornerRadius(8),
+                    CornerRadius = new CornerRadius(9),
                     BorderThickness = new Thickness(1),
                     BorderBrush = entry.IsPinned ? _palette.Accent : _palette.DividerBrush,
                     Background = entry.IsPinned ? _palette.AccentTint : _palette.PillBg,
-                    Padding = new Thickness(7, 5, 7, 5),
-                    Margin = new Thickness(0, 1.5, 0, 2)
+                    Padding = new Thickness(8, 6, 8, 6),
+                    Margin = new Thickness(0, 1.5, 0, 2.5)
                 };
+                if (!entry.IsPinned)
+                {
+                    Border capturedCard = card;
+                    Brush idleBorder = _palette.DividerBrush;
+                    Brush hoverBorder = _palette.CardHoverBorder;
+                    card.MouseEnter += delegate { capturedCard.BorderBrush = hoverBorder; };
+                    card.MouseLeave += delegate { capturedCard.BorderBrush = idleBorder; };
+                }
 
                 StackPanel stack = new StackPanel();
 
@@ -4860,6 +4875,33 @@ namespace Pebble.UI
             };
         }
 
+        private static readonly ControlTemplate MiniActionBtnTemplate = CreateMiniActionBtnTemplate();
+
+        private static ControlTemplate CreateMiniActionBtnTemplate()
+        {
+            ControlTemplate tpl = new ControlTemplate(typeof(Button));
+            FrameworkElementFactory bd = new FrameworkElementFactory(typeof(Border), "Bg");
+            bd.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
+            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(5));
+            bd.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Button.PaddingProperty));
+
+            FrameworkElementFactory cp = new FrameworkElementFactory(typeof(ContentPresenter));
+            cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
+            bd.AppendChild(cp);
+            tpl.VisualTree = bd;
+
+            Trigger hover = new Trigger { Property = Button.IsMouseOverProperty, Value = true };
+            hover.Setters.Add(new Setter(Border.BackgroundProperty, new System.Windows.Data.Binding("Tag") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent }, "Bg"));
+            tpl.Triggers.Add(hover);
+
+            Trigger pressed = new Trigger { Property = Button.IsPressedProperty, Value = true };
+            pressed.Setters.Add(new Setter(UIElement.OpacityProperty, 0.68, "Bg"));
+            tpl.Triggers.Add(pressed);
+
+            return tpl;
+        }
+
         private Button MakeMiniClipAction(string label, Brush fg, string tooltip, Action onClick)
         {
             Button btn = new Button
@@ -4869,10 +4911,13 @@ namespace Pebble.UI
                 FontWeight = FontWeights.Medium,
                 Foreground = fg,
                 Background = Brushes.Transparent,
+                Tag = _palette.HoverBrush,
                 BorderThickness = new Thickness(0),
-                Padding = new Thickness(4, 1, 4, 1),
+                Padding = new Thickness(5, 1.5, 5, 1.5),
+                Margin = new Thickness(1, 0, 0, 0),
                 Cursor = Cursors.Hand,
                 Focusable = false,
+                Template = MiniActionBtnTemplate,
                 ToolTip = tooltip
             };
             btn.Click += delegate { onClick(); };
@@ -5131,14 +5176,21 @@ namespace Pebble.UI
 
                 Border row = new Border
                 {
-                    CornerRadius = new CornerRadius(6),
-                    Padding = new Thickness(7, 3.5, 7, 3.5),
-                    Margin = new Thickness(0, 1, 0, 1),
+                    CornerRadius = new CornerRadius(7),
+                    Padding = new Thickness(7, 4, 7, 4),
+                    Margin = new Thickness(0, 1, 0, 1.5),
                     Background = isActive ? _palette.AccentTint : Brushes.Transparent,
                     BorderThickness = new Thickness(1),
                     BorderBrush = isActive ? _palette.Accent : Brushes.Transparent,
                     Cursor = Cursors.Hand
                 };
+                if (!isActive)
+                {
+                    Border capturedRow = row;
+                    Brush hoverBg = _palette.HoverBrush;
+                    row.MouseEnter += delegate { capturedRow.Background = hoverBg; };
+                    row.MouseLeave += delegate { capturedRow.Background = Brushes.Transparent; };
+                }
                 DockPanel dp = new DockPanel();
                 TextBlock ts = new TextBlock
                 {

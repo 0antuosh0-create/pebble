@@ -10,14 +10,15 @@
         FontFamily="Segoe UI Variable Text, Segoe UI"
         UseLayoutRounding="True">
     <Window.Resources>
-        <SolidColorBrush x:Key="DlgSurface" Color="#1E1F22"/>
-        <SolidColorBrush x:Key="DlgPill" Color="#282A30"/>
-        <SolidColorBrush x:Key="DlgHover" Color="#32353D"/>
-        <SolidColorBrush x:Key="DlgBorder" Color="#3C404A"/>
-        <SolidColorBrush x:Key="DlgTextPrimary" Color="#E8EAED"/>
-        <SolidColorBrush x:Key="DlgTextSecondary" Color="#A8ADB4"/>
-        <SolidColorBrush x:Key="DlgAccent" Color="#8AB4F8"/>
-        <SolidColorBrush x:Key="DlgAccentFg" Color="#141820"/>
+        <SolidColorBrush x:Key="DlgSurface" Color="#1A1B1F"/>
+        <SolidColorBrush x:Key="DlgPill" Color="#23262D"/>
+        <SolidColorBrush x:Key="DlgInputBg" Color="#15171B"/>
+        <SolidColorBrush x:Key="DlgHover" Color="#2D313A"/>
+        <SolidColorBrush x:Key="DlgBorder" Color="#323741"/>
+        <SolidColorBrush x:Key="DlgTextPrimary" Color="#EDEFF3"/>
+        <SolidColorBrush x:Key="DlgTextSecondary" Color="#B0B7C2"/>
+        <SolidColorBrush x:Key="DlgAccent" Color="#7BB0FF"/>
+        <SolidColorBrush x:Key="DlgAccentFg" Color="#12161E"/>
 
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource DlgTextPrimary}"/>
@@ -50,7 +51,10 @@
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource DlgAccent}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.82"/>
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.80"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.42"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -61,7 +65,8 @@
         <Style TargetType="Button" x:Key="TabPillBtn">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource DlgTextSecondary}"/>
-            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="Padding" Value="12,6"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="Medium"/>
@@ -71,13 +76,18 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="8"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource DlgHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource DlgAccent}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -88,23 +98,32 @@
         <Style TargetType="Button" x:Key="AccentButton" BasedOn="{StaticResource FlatPillButton}">
             <Setter Property="Background" Value="{DynamicResource DlgAccent}"/>
             <Setter Property="Foreground" Value="{DynamicResource DlgAccentFg}"/>
-            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bd"
                                 Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="8"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.9"/>
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.90"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource DlgTextPrimary}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.78"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -114,10 +133,62 @@
 
         <Style TargetType="Button" BasedOn="{StaticResource FlatPillButton}"/>
 
+        <Style TargetType="Slider">
+            <Setter Property="Focusable" Value="True"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid VerticalAlignment="Center" Height="20">
+                            <Border Height="4"
+                                    CornerRadius="2"
+                                    Background="{DynamicResource DlgPill}"
+                                    BorderBrush="{DynamicResource DlgBorder}"
+                                    BorderThickness="0.8"
+                                    VerticalAlignment="Center"/>
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="4" CornerRadius="2,0,0,2" Background="{DynamicResource DlgAccent}" VerticalAlignment="Center"/>
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge" Focusable="False" Opacity="0"/>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Ellipse x:Name="Knob"
+                                                         Width="14"
+                                                         Height="14"
+                                                         Fill="{DynamicResource DlgSurface}"
+                                                         Stroke="{DynamicResource DlgAccent}"
+                                                         StrokeThickness="2"/>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource DlgAccent}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style TargetType="TextBox">
-            <Setter Property="Background" Value="{DynamicResource DlgPill}"/>
+            <Setter Property="Background" Value="{DynamicResource DlgInputBg}"/>
             <Setter Property="Foreground" Value="{DynamicResource DlgTextPrimary}"/>
-            <Setter Property="CaretBrush" Value="{DynamicResource DlgTextPrimary}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource DlgAccent}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource DlgBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="8,4"/>
@@ -132,8 +203,14 @@
                             <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Margin="6,0"/>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource DlgTextSecondary}"/>
+                            </Trigger>
                             <Trigger Property="IsKeyboardFocusWithin" Value="True">
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource DlgAccent}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -142,9 +219,9 @@
         </Style>
 
         <Style TargetType="PasswordBox">
-            <Setter Property="Background" Value="{DynamicResource DlgPill}"/>
+            <Setter Property="Background" Value="{DynamicResource DlgInputBg}"/>
             <Setter Property="Foreground" Value="{DynamicResource DlgTextPrimary}"/>
-            <Setter Property="CaretBrush" Value="{DynamicResource DlgTextPrimary}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource DlgAccent}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource DlgBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="8,4"/>
@@ -159,8 +236,14 @@
                             <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Margin="6,0"/>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource DlgTextSecondary}"/>
+                            </Trigger>
                             <Trigger Property="IsKeyboardFocusWithin" Value="True">
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource DlgAccent}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -333,7 +416,7 @@
             <StackPanel>
                 <TextBlock x:Name="TitleText" Text="Pebble Settings" FontSize="18" FontWeight="SemiBold"/>
                 <TextBlock x:Name="SubtitleText" Text="Minimal desktop companion · Local preferences" FontSize="11.5" Margin="0,2,0,10"/>
-                <Border x:Name="TabRailBorder" CornerRadius="10" Padding="3">
+                <Border x:Name="TabRailBorder" CornerRadius="10" Padding="3" BorderThickness="1">
                     <UniformGrid Columns="4">
                         <Button x:Name="NavAppearanceBtn" Style="{StaticResource TabPillBtn}" Content="Appearance" Click="NavAppearanceBtn_Click"/>
                         <Button x:Name="NavBehaviorBtn" Style="{StaticResource TabPillBtn}" Content="Behavior" Click="NavBehaviorBtn_Click"/>
@@ -344,46 +427,8 @@
             </StackPanel>
         </Border>
 
-        <!-- Tab Body -->
+        <!-- Tab Body (uses unified ScrollBar style from App.xaml) -->
         <ScrollViewer x:Name="BodyScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="20,14,14,14">
-            <ScrollViewer.Resources>
-                <Style TargetType="ScrollBar">
-                    <Setter Property="Stylus.IsFlicksEnabled" Value="False"/>
-                    <Setter Property="Width" Value="5"/>
-                    <Setter Property="MinWidth" Value="5"/>
-                    <Setter Property="Background" Value="Transparent"/>
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="ScrollBar">
-                                <Grid Background="Transparent" Margin="0,4,2,4">
-                                    <Track x:Name="PART_Track" IsDirectionReversed="True">
-                                        <Track.DecreaseRepeatButton>
-                                            <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" IsHitTestVisible="False"/>
-                                        </Track.DecreaseRepeatButton>
-                                        <Track.Thumb>
-                                            <Thumb>
-                                                <Thumb.Template>
-                                                    <ControlTemplate TargetType="Thumb">
-                                                        <Border x:Name="ThumbBar" Background="#4888929E" CornerRadius="2"/>
-                                                        <ControlTemplate.Triggers>
-                                                            <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter TargetName="ThumbBar" Property="Background" Value="#8888929E"/>
-                                                            </Trigger>
-                                                        </ControlTemplate.Triggers>
-                                                    </ControlTemplate>
-                                                </Thumb.Template>
-                                            </Thumb>
-                                        </Track.Thumb>
-                                        <Track.IncreaseRepeatButton>
-                                            <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" IsHitTestVisible="False"/>
-                                        </Track.IncreaseRepeatButton>
-                                    </Track>
-                                </Grid>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                </Style>
-            </ScrollViewer.Resources>
             <StackPanel Margin="0,0,6,0">
 
                 <!-- TAB 1: APPEARANCE -->
