@@ -16,9 +16,10 @@ namespace Pebble.UI
         private readonly MainWindow _mainWindow;
 
         private AppSettings _settings;
-        private LocalAiSecrets _secrets;
         private PebblePalette _palette;
         private int _activeTabIndex;
+        private System.Collections.Generic.List<string> _workingIgnoredApps = new System.Collections.Generic.List<string>();
+        private bool _clearSnoozePending;
 
         public SettingsWindow(SettingsService settingsService, MainWindow mainWindow)
         {
@@ -27,7 +28,6 @@ namespace Pebble.UI
             _mainWindow = mainWindow;
 
             _settings = _settingsService.LoadSettings();
-            _secrets = _settingsService.LoadSecrets();
 
             double maxH = Math.Max(380, SystemParameters.WorkArea.Height - 24);
             MaxHeight = maxH;
@@ -115,6 +115,7 @@ namespace Pebble.UI
             TabRailBorder.Background = p.PillBg;
             DiagCardBorder.Background = p.PillBg;
             ShortcutSummaryCard.Background = p.PillBg;
+            AdvisorIgnoredCard.Background = p.PillBg;
 
             SecAppearance.Foreground = p.Accent;
             SecPosition.Foreground = p.Accent;
@@ -123,11 +124,16 @@ namespace Pebble.UI
             SecMusic.Foreground = p.Accent;
             SecModules.Foreground = p.Accent;
             SecWeather.Foreground = p.Accent;
-            SecAi.Foreground = p.Accent;
+            SecAdvisor.Foreground = p.Accent;
+            SecCpuMonitor.Foreground = p.Accent;
             SecDiag.Foreground = p.Accent;
 
             TehranWeatherNote.Foreground = p.TextSecondary;
-            AiNoteText.Foreground = p.TextSecondary;
+            AdvisorIgnoredHdr.Foreground = p.TextPrimary;
+            AdvisorIgnoredEmptyText.Foreground = p.TextMuted;
+            AdvisorRamPctText.Foreground = p.TextSecondary;
+            AdvisorCpuPctText.Foreground = p.TextSecondary;
+            CpuMonitorNoteText.Foreground = p.TextSecondary;
             StartupNoteText.Foreground = p.DotWarn;
             ExpandShortcutLbl.Foreground = p.TextSecondary;
             ExpandShortcutVal.Foreground = p.TextPrimary;
@@ -150,6 +156,7 @@ namespace Pebble.UI
             SepBehavior.Fill = p.DividerBrush;
             SepMusic.Fill = p.DividerBrush;
             SepWeather.Fill = p.DividerBrush;
+            SepAdvisor.Fill = p.DividerBrush;
             SepAdv.Fill = p.DividerBrush;
 
             UpdateTabButtonStyle(NavAppearanceBtn, _activeTabIndex == 0);
@@ -182,6 +189,7 @@ namespace Pebble.UI
             MediaTimelineCheck.IsChecked = _settings.ShowMediaTimeline;
             MediaExtraCheck.IsChecked = _settings.ShowMediaExtraControls;
             MasterVolCheck.IsChecked = _settings.ShowMasterVolumeInMedia;
+            AudioSwitcherCheck.IsChecked = _settings.ShowAudioDeviceSwitcher;
             AlbumArtCheck.IsChecked = _settings.ShowAlbumArt;
             MediaInCompactCheck.IsChecked = _settings.ShowMediaInCompact;
             HideMediaIdleCheck.IsChecked = _settings.HideMediaWhenIdle;
@@ -192,19 +200,41 @@ namespace Pebble.UI
             ModCalendarCheck.IsChecked = _settings.Modules.ShowCalendar;
             ModSystemCheck.IsChecked = _settings.Modules.ShowSystem;
             ModProcessesCheck.IsChecked = _settings.Modules.ShowProcesses;
+            ModCpuMonitorCheck.IsChecked = _settings.Modules.ShowCpuMonitor;
             ModDevCheck.IsChecked = _settings.Modules.ShowDevActivity;
-            ModAiCheck.IsChecked = _settings.Modules.ShowAiUsage;
+            ModDevPortsCheck.IsChecked = _settings.EnableDevPorts;
             ModInternetCheck.IsChecked = _settings.Modules.ShowInternet;
+            ModFocusTimerCheck.IsChecked = _settings.EnableFocusTimer;
+            ModClipboardCheck.IsChecked = _settings.EnableClipboardManager;
+            ModScratchpadCheck.IsChecked = _settings.EnableScratchpad;
 
             FahrenheitCheck.IsChecked = _settings.UseFahrenheit;
+            AirQualityCheck.IsChecked = _settings.ShowAirQuality;
+            PauseMediaFocusCheck.IsChecked = _settings.PauseMediaOnFocusEnd;
+            AwakeDurationCombo.SelectedIndex = AwakeDurationToIndex(_settings.AwakeDurationMinutes);
             ShowPublicIpCheck.IsChecked = _settings.ShowPublicIp;
+            NetworkInspectorCheck.IsChecked = _settings.EnableNetworkInspector;
+            ReverseDnsCheck.IsChecked = _settings.EnableReverseDnsLookup;
             ShowAllDisksCheck.IsChecked = _settings.ShowAllDisks;
+            ShowThermalsCheck.IsChecked = _settings.ShowThermals;
 
-            OllamaUrlBox.Text = _secrets.OllamaBaseUrl ?? "http://127.0.0.1:11434";
-            OpenRouterKeyBox.Password = _secrets.OpenRouterApiKey ?? string.Empty;
-            OpenAiKeyBox.Password = _secrets.OpenAiAdminKey ?? string.Empty;
-            AnthropicKeyBox.Password = _secrets.AnthropicAdminKey ?? string.Empty;
-            LocalLogsCheck.IsChecked = _settings.EnableLocalSessionLogScan;
+            AdvisorEnableCheck.IsChecked = _settings.EnableBottleneckAdvisor;
+            AdvisorRamSlider.Value = _settings.AdvisorRamThresholdPercent;
+            AdvisorRamPctText.Text = string.Format("{0}%", _settings.AdvisorRamThresholdPercent);
+            AdvisorCpuSlider.Value = _settings.AdvisorCpuThresholdPercent;
+            AdvisorCpuPctText.Text = string.Format("{0}%", _settings.AdvisorCpuThresholdPercent);
+            _workingIgnoredApps = _settings.AdvisorIgnoredApps != null
+                ? new System.Collections.Generic.List<string>(_settings.AdvisorIgnoredApps)
+                : new System.Collections.Generic.List<string>();
+            _clearSnoozePending = false;
+            bool isSnoozed = _settings.AdvisorSnoozedUntilUtcTicks > DateTime.UtcNow.Ticks;
+            AdvisorResumeSnoozeBtn.Visibility = isSnoozed ? Visibility.Visible : Visibility.Collapsed;
+            RenderIgnoredAppsList();
+
+            CpuCountCombo.SelectedIndex = CpuCountToIndex(_settings.CpuMonitorCount);
+            CpuIntervalCombo.SelectedIndex = CpuIntervalToIndex(_settings.CpuMonitorIntervalSeconds);
+            ClipboardLimitCombo.SelectedIndex = ClipboardLimitToIndex(_settings.ClipboardMaxItems);
+            PersistClipboardCheck.IsChecked = _settings.PersistClipboardHistory;
 
             string expandHotkeyLabel = Pebble.UI.MainWindow.FormatExpandHotkeyLabel(_settings.ExpandHotkey);
             ExpandShortcutVal.Text = expandHotkeyLabel;
@@ -310,6 +340,143 @@ namespace Pebble.UI
             }
         }
 
+        private void AdvisorRamSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (AdvisorRamPctText != null)
+            {
+                AdvisorRamPctText.Text = string.Format("{0:F0}%", e.NewValue);
+            }
+        }
+
+        private void AdvisorCpuSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (AdvisorCpuPctText != null)
+            {
+                AdvisorCpuPctText.Text = string.Format("{0:F0}%", e.NewValue);
+            }
+        }
+
+        private void RenderIgnoredAppsList()
+        {
+            if (AdvisorIgnoredWrap == null) return;
+            AdvisorIgnoredWrap.Children.Clear();
+            bool hasAny = _workingIgnoredApps != null && _workingIgnoredApps.Count > 0;
+            AdvisorIgnoredEmptyText.Visibility = hasAny ? Visibility.Collapsed : Visibility.Visible;
+            AdvisorClearIgnoredBtn.IsEnabled = hasAny;
+
+            if (!hasAny) return;
+
+            for (int i = 0; i < _workingIgnoredApps.Count; i++)
+            {
+                string appName = _workingIgnoredApps[i];
+                int capturedIdx = i;
+
+                Button chip = new Button
+                {
+                    Content = appName + "  ×",
+                    Padding = new Thickness(9, 3, 9, 3),
+                    Margin = new Thickness(0, 0, 6, 6),
+                    FontSize = 11,
+                    ToolTip = "Remove " + appName + " from ignore list"
+                };
+                chip.Click += delegate
+                {
+                    if (capturedIdx >= 0 && capturedIdx < _workingIgnoredApps.Count)
+                    {
+                        _workingIgnoredApps.RemoveAt(capturedIdx);
+                        RenderIgnoredAppsList();
+                    }
+                };
+                AdvisorIgnoredWrap.Children.Add(chip);
+            }
+        }
+
+        private void AdvisorClearIgnoredBtn_Click(object sender, RoutedEventArgs e)
+        {
+            _workingIgnoredApps.Clear();
+            RenderIgnoredAppsList();
+        }
+
+        private void AdvisorResumeSnoozeBtn_Click(object sender, RoutedEventArgs e)
+        {
+            _clearSnoozePending = true;
+            AdvisorResumeSnoozeBtn.Visibility = Visibility.Collapsed;
+        }
+
+        private static int AwakeDurationToIndex(int minutes)
+        {
+            if (minutes == 30) return 0;
+            if (minutes == 120) return 2;
+            if (minutes == 0) return 3;
+            return 1;
+        }
+
+        private static int IndexToAwakeDuration(int index)
+        {
+            switch (index)
+            {
+                case 0: return 30;
+                case 2: return 120;
+                case 3: return 0;
+                default: return 60;
+            }
+        }
+
+        private static int CpuCountToIndex(int count)
+        {
+            if (count <= 4) return 0;
+            if (count <= 6) return 1;
+            if (count <= 10) return 2;
+            return 3;
+        }
+
+        private static int IndexToCpuCount(int idx)
+        {
+            switch (idx)
+            {
+                case 0: return 4;
+                case 2: return 10;
+                case 3: return 15;
+                default: return 6;
+            }
+        }
+
+        private static int CpuIntervalToIndex(int secs)
+        {
+            if (secs <= 2) return 0;
+            if (secs >= 5) return 2;
+            return 1;
+        }
+
+        private static int IndexToCpuInterval(int idx)
+        {
+            switch (idx)
+            {
+                case 0: return 2;
+                case 2: return 5;
+                default: return 3;
+            }
+        }
+
+        private static int ClipboardLimitToIndex(int limit)
+        {
+            if (limit <= 25) return 0;
+            if (limit <= 50) return 1;
+            if (limit <= 100) return 2;
+            return 3;
+        }
+
+        private static int IndexToClipboardLimit(int idx)
+        {
+            switch (idx)
+            {
+                case 0: return 25;
+                case 2: return 100;
+                case 3: return 200;
+                default: return 50;
+            }
+        }
+
         private void SnapTopRightBtn_Click(object sender, RoutedEventArgs e)
         {
             _mainWindow.SnapToCorner(true);
@@ -377,6 +544,7 @@ namespace Pebble.UI
             _settings.ShowMediaTimeline = MediaTimelineCheck.IsChecked == true;
             _settings.ShowMediaExtraControls = MediaExtraCheck.IsChecked == true;
             _settings.ShowMasterVolumeInMedia = MasterVolCheck.IsChecked == true;
+            _settings.ShowAudioDeviceSwitcher = AudioSwitcherCheck.IsChecked == true;
             _settings.ShowAlbumArt = AlbumArtCheck.IsChecked == true;
             _settings.ShowMediaInCompact = MediaInCompactCheck.IsChecked == true;
             _settings.HideMediaWhenIdle = HideMediaIdleCheck.IsChecked == true;
@@ -388,25 +556,40 @@ namespace Pebble.UI
             _settings.Modules.ShowCalendar = ModCalendarCheck.IsChecked == true;
             _settings.Modules.ShowSystem = ModSystemCheck.IsChecked == true;
             _settings.Modules.ShowProcesses = ModProcessesCheck.IsChecked == true;
+            _settings.Modules.ShowCpuMonitor = ModCpuMonitorCheck.IsChecked == true;
             _settings.Modules.ShowDevActivity = ModDevCheck.IsChecked == true;
-            _settings.Modules.ShowAiUsage = ModAiCheck.IsChecked == true;
+            _settings.EnableDevPorts = ModDevPortsCheck.IsChecked == true;
             _settings.Modules.ShowInternet = ModInternetCheck.IsChecked == true;
+            _settings.EnableFocusTimer = ModFocusTimerCheck.IsChecked == true;
+            _settings.EnableClipboardManager = ModClipboardCheck.IsChecked == true;
+            _settings.EnableScratchpad = ModScratchpadCheck.IsChecked == true;
 
             _settings.UseFahrenheit = FahrenheitCheck.IsChecked == true;
+            _settings.ShowAirQuality = AirQualityCheck.IsChecked == true;
+            _settings.PauseMediaOnFocusEnd = PauseMediaFocusCheck.IsChecked == true;
+            _settings.AwakeDurationMinutes = IndexToAwakeDuration(AwakeDurationCombo.SelectedIndex);
             _settings.ShowPublicIp = ShowPublicIpCheck.IsChecked == true;
+            _settings.EnableNetworkInspector = NetworkInspectorCheck.IsChecked == true;
+            _settings.EnableReverseDnsLookup = ReverseDnsCheck.IsChecked == true;
             _settings.ShowAllDisks = ShowAllDisksCheck.IsChecked == true;
-            _settings.EnableLocalSessionLogScan = LocalLogsCheck.IsChecked == true;
-
-            _secrets.OllamaBaseUrl = string.IsNullOrWhiteSpace(OllamaUrlBox.Text) ? "http://127.0.0.1:11434" : OllamaUrlBox.Text.Trim();
-            _secrets.OpenRouterApiKey = OpenRouterKeyBox.Password.Trim();
-            _secrets.OpenAiAdminKey = OpenAiKeyBox.Password.Trim();
-            _secrets.AnthropicAdminKey = AnthropicKeyBox.Password.Trim();
+            _settings.ShowThermals = ShowThermalsCheck.IsChecked == true;
+            _settings.EnableBottleneckAdvisor = AdvisorEnableCheck.IsChecked == true;
+            _settings.AdvisorRamThresholdPercent = (int)Math.Round(AdvisorRamSlider.Value);
+            _settings.AdvisorCpuThresholdPercent = (int)Math.Round(AdvisorCpuSlider.Value);
+            _settings.AdvisorIgnoredApps = new System.Collections.Generic.List<string>(_workingIgnoredApps);
+            if (_clearSnoozePending)
+            {
+                _settings.AdvisorSnoozedUntilUtcTicks = 0;
+            }
+            _settings.CpuMonitorCount = IndexToCpuCount(CpuCountCombo.SelectedIndex);
+            _settings.CpuMonitorIntervalSeconds = IndexToCpuInterval(CpuIntervalCombo.SelectedIndex);
+            _settings.ClipboardMaxItems = IndexToClipboardLimit(ClipboardLimitCombo.SelectedIndex);
+            _settings.PersistClipboardHistory = PersistClipboardCheck.IsChecked == true;
 
             _settingsService.SetAutoStart(_settings.AutoStartWithWindows);
             _settingsService.SaveSettings(_settings);
-            _settingsService.SaveSecrets(_secrets);
 
-            _mainWindow.ApplySettings(_settings, _secrets, true);
+            _mainWindow.ApplySettings(_settings, true);
             Close();
         }
     }

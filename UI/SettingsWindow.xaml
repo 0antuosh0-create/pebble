@@ -519,15 +519,19 @@
                 <StackPanel x:Name="TabModules" Visibility="Collapsed">
                     <TextBlock x:Name="SecModules" Text="VISIBLE SECTIONS" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,8"/>
                     <WrapPanel>
-                        <CheckBox x:Name="ModWeatherCheck" Content="Weather (Tehran)" Width="195" Margin="0,4"/>
+                        <CheckBox x:Name="ModWeatherCheck" Content="Weather (Bandar Abbas)" Width="195" Margin="0,4"/>
                         <CheckBox x:Name="ModMediaCheck" Content="Now Playing (SMTC)" Width="195" Margin="0,4"/>
                         <CheckBox x:Name="ModQuickActionsCheck" Content="Quick Actions strip" Width="195" Margin="0,4"/>
                         <CheckBox x:Name="ModCalendarCheck" Content="Jalali Calendar" Width="195" Margin="0,4"/>
                         <CheckBox x:Name="ModSystemCheck" Content="System Telemetry" Width="195" Margin="0,4"/>
-                        <CheckBox x:Name="ModProcessesCheck" Content="Active Processes" Width="195" Margin="0,4"/>
+                        <CheckBox x:Name="ModProcessesCheck" Content="Top RAM Processes" Width="195" Margin="0,4"/>
+                        <CheckBox x:Name="ModCpuMonitorCheck" Content="Top CPU Consumers" Width="195" Margin="0,4"/>
                         <CheckBox x:Name="ModDevCheck" Content="Terminal &amp; Dev" Width="195" Margin="0,4"/>
-                        <CheckBox x:Name="ModAiCheck" Content="AI / API Usage" Width="195" Margin="0,4"/>
+                        <CheckBox x:Name="ModDevPortsCheck" Content="Local Dev Ports" Width="195" Margin="0,4"/>
                         <CheckBox x:Name="ModInternetCheck" Content="Internet &amp; Speed" Width="195" Margin="0,4"/>
+                        <CheckBox x:Name="ModFocusTimerCheck" Content="Focus Timer" Width="195" Margin="0,4"/>
+                        <CheckBox x:Name="ModClipboardCheck" Content="Clipboard Manager" Width="195" Margin="0,4"/>
+                        <CheckBox x:Name="ModScratchpadCheck" Content="Notes Workspace" Width="195" Margin="0,4"/>
                     </WrapPanel>
 
                     <Rectangle x:Name="SepMusic" Height="1" Margin="0,14,0,12"/>
@@ -550,6 +554,7 @@
                     <CheckBox x:Name="MediaTimelineCheck" Content="Show seekbar &amp; elapsed / remaining time" Margin="0,4"/>
                     <CheckBox x:Name="MediaExtraCheck" Content="Show Shuffle &amp; Repeat toggles (when player supports)" Margin="0,4"/>
                     <CheckBox x:Name="MasterVolCheck" Content="Show compact System Mute &amp; Volume control" Margin="0,4"/>
+                    <CheckBox x:Name="AudioSwitcherCheck" Content="Show Audio Output device switcher in Now Playing" Margin="0,4"/>
                     <CheckBox x:Name="AlbumArtCheck" Content="Show album artwork thumbnail" Margin="0,4"/>
                     <CheckBox x:Name="MediaInCompactCheck" Content="Show mini player &amp; progress bar in Compact Mode" Margin="0,4"/>
                     <CheckBox x:Name="HideMediaIdleCheck" Content="Hide Now Playing section when idle" Margin="0,4"/>
@@ -557,30 +562,92 @@
                     <Rectangle x:Name="SepWeather" Height="1" Margin="0,14,0,12"/>
 
                     <TextBlock x:Name="SecWeather" Text="WEATHER &amp; TELEMETRY OPTIONS" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                    <TextBlock x:Name="TehranWeatherNote" Text="Weather location: Tehran, Iran (Open-Meteo)" FontSize="11.5" Margin="0,0,0,6"/>
+                    <TextBlock x:Name="TehranWeatherNote" Text="Weather location: Bandar Abbas, Iran (Open-Meteo)" FontSize="11.5" Margin="0,0,0,6"/>
                     <CheckBox x:Name="FahrenheitCheck" Content="Use Fahrenheit (°F)" Margin="0,4"/>
+                    <CheckBox x:Name="AirQualityCheck" Content="Show Bandar Abbas Air Quality badge (US AQI &amp; PM2.5)" Margin="0,4"/>
+                    <CheckBox x:Name="PauseMediaFocusCheck" Content="Pause media playback when Focus Timer ends" Margin="0,4"/>
+                    <DockPanel Margin="0,4,0,4">
+                        <TextBlock Text="Stay Awake Duration" VerticalAlignment="Center" Width="135"/>
+                        <ComboBox x:Name="AwakeDurationCombo" Height="30">
+                            <ComboBoxItem Content="30 minutes"/>
+                            <ComboBoxItem Content="1 hour"/>
+                            <ComboBoxItem Content="2 hours"/>
+                            <ComboBoxItem Content="Indefinite"/>
+                        </ComboBox>
+                    </DockPanel>
                     <CheckBox x:Name="ShowPublicIpCheck" Content="Show public IP in Internet section" Margin="0,4"/>
+                    <CheckBox x:Name="NetworkInspectorCheck" Content="Enable Active Network Inspector (apps &amp; destinations)" Margin="0,4"/>
+                    <CheckBox x:Name="ReverseDnsCheck" Content="Resolve remote IPs via async Reverse DNS" Margin="0,4"/>
                     <CheckBox x:Name="ShowAllDisksCheck" Content="Show all fixed drives (not just C:)" Margin="0,4"/>
+                    <CheckBox x:Name="ShowThermalsCheck" Content="Show laptop hardware temperatures in System" Margin="0,4"/>
+
+                    <Rectangle x:Name="SepAdvisor" Height="1" Margin="0,14,0,12"/>
+
+                    <TextBlock x:Name="SecAdvisor" Text="SYSTEM HEALTH &amp; BOTTLENECK ADVISOR" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <CheckBox x:Name="AdvisorEnableCheck" Content="Monitor sustained RAM, CPU, GPU, and C: drive bottlenecks" Margin="0,4,0,6"/>
+
+                    <DockPanel Margin="0,4">
+                        <TextBlock Text="RAM Alert Threshold" VerticalAlignment="Center" Width="135"/>
+                        <TextBlock x:Name="AdvisorRamPctText" Text="85%" Width="38" TextAlignment="Right" VerticalAlignment="Center" DockPanel.Dock="Right"/>
+                        <Slider x:Name="AdvisorRamSlider" Minimum="70" Maximum="95" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="AdvisorRamSlider_ValueChanged"/>
+                    </DockPanel>
+
+                    <DockPanel Margin="0,4,0,8">
+                        <TextBlock Text="CPU Alert Threshold" VerticalAlignment="Center" Width="135"/>
+                        <TextBlock x:Name="AdvisorCpuPctText" Text="85%" Width="38" TextAlignment="Right" VerticalAlignment="Center" DockPanel.Dock="Right"/>
+                        <Slider x:Name="AdvisorCpuSlider" Minimum="70" Maximum="95" TickFrequency="5" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="AdvisorCpuSlider_ValueChanged"/>
+                    </DockPanel>
+
+                    <Border x:Name="AdvisorIgnoredCard" CornerRadius="9" Padding="11,9" Margin="0,4,0,0">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
+                                    <Button x:Name="AdvisorResumeSnoozeBtn" Content="End Snooze" Padding="8,3" FontSize="11" Margin="0,0,6,0" Visibility="Collapsed" Click="AdvisorResumeSnoozeBtn_Click"/>
+                                    <Button x:Name="AdvisorClearIgnoredBtn" Content="Clear All" Padding="8,3" FontSize="11" Click="AdvisorClearIgnoredBtn_Click"/>
+                                </StackPanel>
+                                <TextBlock x:Name="AdvisorIgnoredHdr" Text="Ignored Apps" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <WrapPanel x:Name="AdvisorIgnoredWrap"/>
+                            <TextBlock x:Name="AdvisorIgnoredEmptyText" Text="No ignored apps — Advisor checks all heavy user apps." FontSize="11" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <!-- TAB 4: ADVANCED -->
                 <StackPanel x:Name="TabAdvanced" Visibility="Collapsed">
-                    <TextBlock x:Name="SecAi" Text="AI &amp; API PROVIDERS (LOCAL STORAGE)" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                    <TextBlock x:Name="AiNoteText" Text="Stored locally in %LocalAppData%\Pebble\secrets.local.json. Never reports simulated figures." FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <TextBlock x:Name="SecCpuMonitor" Text="CPU MONITOR &amp; CLIPBOARD" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <TextBlock x:Name="CpuMonitorNoteText" Text="CPU % is total-system normalized (0–100%, matching Windows Task Manager) using native GetProcessTimes deltas with PID creation-time identity." FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8"/>
 
-                    <TextBlock Text="Ollama URL (Local)" FontSize="11.5" Margin="0,4,0,3"/>
-                    <TextBox x:Name="OllamaUrlBox" Height="28"/>
+                    <DockPanel Margin="0,4">
+                        <TextBlock Text="CPU Processes Shown" VerticalAlignment="Center" Width="150"/>
+                        <ComboBox x:Name="CpuCountCombo" Height="28">
+                            <ComboBoxItem Content="4 processes"/>
+                            <ComboBoxItem Content="6 processes"/>
+                            <ComboBoxItem Content="10 processes"/>
+                            <ComboBoxItem Content="15 processes"/>
+                        </ComboBox>
+                    </DockPanel>
 
-                    <TextBlock Text="OpenRouter API Key (optional)" FontSize="11.5" Margin="0,8,0,3"/>
-                    <PasswordBox x:Name="OpenRouterKeyBox" Height="28"/>
+                    <DockPanel Margin="0,4">
+                        <TextBlock Text="CPU Refresh Interval" VerticalAlignment="Center" Width="150"/>
+                        <ComboBox x:Name="CpuIntervalCombo" Height="28">
+                            <ComboBoxItem Content="2 seconds (Responsive)"/>
+                            <ComboBoxItem Content="3 seconds (Balanced)"/>
+                            <ComboBoxItem Content="5 seconds (Low Overhead)"/>
+                        </ComboBox>
+                    </DockPanel>
 
-                    <TextBlock Text="OpenAI Admin Key (optional, sk-admin-...)" FontSize="11.5" Margin="0,8,0,3"/>
-                    <PasswordBox x:Name="OpenAiKeyBox" Height="28"/>
+                    <DockPanel Margin="0,4">
+                        <TextBlock Text="Clipboard History Limit" VerticalAlignment="Center" Width="150"/>
+                        <ComboBox x:Name="ClipboardLimitCombo" Height="28">
+                            <ComboBoxItem Content="25 items"/>
+                            <ComboBoxItem Content="50 items"/>
+                            <ComboBoxItem Content="100 items"/>
+                            <ComboBoxItem Content="200 items"/>
+                        </ComboBox>
+                    </DockPanel>
 
-                    <TextBlock Text="Anthropic Admin Key (optional, sk-ant-admin-...)" FontSize="11.5" Margin="0,8,0,3"/>
-                    <PasswordBox x:Name="AnthropicKeyBox" Height="28"/>
-
-                    <CheckBox x:Name="LocalLogsCheck" Content="Read today's local CLI session logs (~/.claude, ~/.codex)" Margin="0,10,0,4"/>
+                    <CheckBox x:Name="PersistClipboardCheck" Content="Persist clipboard history locally across restarts (never uploaded or logged)" Margin="0,8,0,4"/>
 
                     <Rectangle x:Name="SepAdv" Height="1" Margin="0,14,0,12"/>
 

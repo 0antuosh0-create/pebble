@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Management;
+using System.Net;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using Pebble.Interop;
 using Pebble.Models;
 
 namespace Pebble.Services
@@ -11,6 +14,7 @@ namespace Pebble.Services
     public interface IDevActivityMonitor
     {
         Task<DevActivitySnapshot> SampleAsync(bool includeCommandHints, bool forceRefresh);
+        Task<DevActivitySnapshot> SampleAsync(bool includeCommandHints, bool includeListeningPorts, bool forceRefresh);
     }
 
     public class DevActivityService : IDevActivityMonitor
@@ -49,21 +53,53 @@ namespace Pebble.Services
         };
 
         private DateTime _lastCmdlineScanUtc = DateTime.MinValue;
+        private DateTime _lastPortScanUtc = DateTime.MinValue;
+        private List<ListeningPortItem> _cachedPorts = new List<ListeningPortItem>();
+
+        private static readonly HashSet<int> CommonDevPorts = new HashSet<int>
+        {
+            3000, 3001, 4200, 5000, 5173, 5174, 5432, 6379, 8000, 8080, 8443, 8888, 9000, 11434
+        };
 
         public Task<DevActivitySnapshot> SampleAsync(bool includeCommandHints)
         {
-            return SampleAsync(includeCommandHints, false);
+            return SampleAsync(includeCommandHints, false, false);
         }
 
         public Task<DevActivitySnapshot> SampleAsync(bool includeCommandHints, bool forceRefresh)
         {
+            return SampleAsync(includeCommandHints, false, forceRefresh);
+        }
+
+        public Task<DevActivitySnapshot> SampleAsync(bool includeCommandHints, bool includeListeningPorts, bool forceRefresh)
+        {
             return Task.Run(delegate
             {
                 DateTime now = DateTime.UtcNow;
-                if (!forceRefresh && _hasCachedSnapshot && (now - _lastProcessScanUtc).TotalSeconds < 6.0)
+                bool scanDevs = forceRefresh || !_hasCachedSnapshot || (now - _lastProcessScanUtc).TotalSeconds >= 6.0;
+                bool scanPorts = includeListeningPorts && (forceRefresh || (now - _lastPortScanUtc).TotalSeconds >= 3.0);
+
+                if (!scanDevs && !scanPorts)
                 {
+                    if (!includeListeningPorts && _cachedSnapshot != null && _cachedSnapshot.ListeningPorts.Count > 0)
+                    {
+                        _cachedSnapshot.ListeningPorts = new List<ListeningPortItem>();
+                    }
                     return _cachedSnapshot;
                 }
+
+                if (scanPorts)
+                {
+                    _lastPortScanUtc = now;
+                    _cachedPorts = SampleListeningPorts();
+                }
+
+                if (!scanDevs)
+                {
+                    _cachedSnapshot.ListeningPorts = includeListeningPorts ? _cachedPorts : new List<ListeningPortItem>();
+                    return _cachedSnapshot;
+                }
+
                 _lastProcessScanUtc = now;
 
                 DevActivitySnapshot snapshot = new DevActivitySnapshot();
@@ -72,8 +108,40 @@ namespace Pebble.Services
 
                 if (includeCommandHints && (forceRefresh || (now - _lastCmdlineScanUtc).TotalSeconds >= 18.0))
                 {
+                    bool anyCliRunning = false;
+                    try
+                    {
+                        Process[] probe = Process.GetProcesses();
+                        for (int i = 0; i < probe.Length; i++)
+                        {
+                            try
+                            {
+                                string n = probe[i].ProcessName;
+                                if (string.Equals(n, "node", StringComparison.OrdinalIgnoreCase) ||
+                                    string.Equals(n, "python", StringComparison.OrdinalIgnoreCase) ||
+                                    string.Equals(n, "python3", StringComparison.OrdinalIgnoreCase) ||
+                                    string.Equals(n, "git", StringComparison.OrdinalIgnoreCase) ||
+                                    string.Equals(n, "dotnet", StringComparison.OrdinalIgnoreCase) ||
+                                    string.Equals(n, "bun", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    anyCliRunning = true;
+                                }
+                            }
+                            catch
+                            {
+                            }
+                            finally
+                            {
+                                probe[i].Dispose();
+                            }
+                        }
+                    }
+                    catch
+                    {
+                    }
+
                     _lastCmdlineScanUtc = now;
-                    _cachedHints = ScanSafeCommandHints();
+                    _cachedHints = anyCliRunning ? ScanSafeCommandHints() : new Dictionary<int, string>();
                 }
 
                 Dictionary<string, GroupAccumulator> groups = new Dictionary<string, GroupAccumulator>(StringComparer.OrdinalIgnoreCase);
@@ -165,10 +233,225 @@ namespace Pebble.Services
                     snapshot.Items.Add(item);
                 }
 
+                snapshot.ListeningPorts = includeListeningPorts ? _cachedPorts : new List<ListeningPortItem>();
                 _hasCachedSnapshot = true;
                 _cachedSnapshot = snapshot;
                 return snapshot;
             });
+        }
+
+        public static List<ListeningPortItem> SampleListeningPorts()
+        {
+            Dictionary<string, ListeningPortItem> dedup = new Dictionary<string, ListeningPortItem>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<int, string> pidNames = new Dictionary<int, string>();
+
+            CollectListeningV4(dedup, pidNames);
+            CollectListeningV6(dedup, pidNames);
+
+            return dedup.Values
+                .OrderByDescending(delegate(ListeningPortItem x) { return x.IsCommonDevPort ? 1 : 0; })
+                .ThenBy(delegate(ListeningPortItem x) { return x.Port; })
+                .Take(12)
+                .ToList();
+        }
+
+        public static AdvisorActionResult KillPortProcess(ListeningPortItem item, bool confirmed)
+        {
+            if (item == null || item.Pid <= 4)
+            {
+                return new AdvisorActionResult { Success = false, Message = "Refused: protected Windows process." };
+            }
+            if (!confirmed)
+            {
+                return new AdvisorActionResult { Success = false, Message = "Confirmation required." };
+            }
+            if (item.IsProtectedSystem ||
+                BottleneckAdvisorService.IsProtectedSystemProcess(item.ProcessName) ||
+                BottleneckAdvisorService.IsProtectedSystemProcess(item.DisplayName))
+            {
+                return new AdvisorActionResult { Success = false, Message = "Refused: protected Windows process." };
+            }
+
+            try
+            {
+                using (Process p = Process.GetProcessById(item.Pid))
+                {
+                    if (BottleneckAdvisorService.IsProtectedSystemProcess(p.ProcessName))
+                    {
+                        return new AdvisorActionResult { Success = false, Message = "Refused: protected Windows process." };
+                    }
+                    p.Kill();
+                    return new AdvisorActionResult
+                    {
+                        Success = true,
+                        Message = string.Format("Stopped :{0} ({1})", item.Port, item.DisplayName)
+                    };
+                }
+            }
+            catch (Exception ex)
+            {
+                return new AdvisorActionResult { Success = false, Message = "Failed: " + ex.Message };
+            }
+        }
+
+        private static void CollectListeningV4(Dictionary<string, ListeningPortItem> dedup, Dictionary<int, string> pidNames)
+        {
+            int size = 0;
+            uint probe = NativeMethods.GetExtendedTcpTable(IntPtr.Zero, ref size, true, NativeMethods.AF_INET, NativeMethods.TCP_TABLE_OWNER_PID_ALL, 0);
+            if ((probe != NativeMethods.ERROR_INSUFFICIENT_BUFFER && probe != 0) || size <= 4) return;
+
+            IntPtr buffer = Marshal.AllocHGlobal(size);
+            try
+            {
+                if (NativeMethods.GetExtendedTcpTable(buffer, ref size, true, NativeMethods.AF_INET, NativeMethods.TCP_TABLE_OWNER_PID_ALL, 0) != 0)
+                {
+                    return;
+                }
+                int count = Marshal.ReadInt32(buffer);
+                int rowSize = Marshal.SizeOf(typeof(NativeMethods.MIB_TCPROW_OWNER_PID));
+                IntPtr rowPtr = IntPtr.Add(buffer, 4);
+                for (int i = 0; i < count; i++)
+                {
+                    NativeMethods.MIB_TCPROW_OWNER_PID row = (NativeMethods.MIB_TCPROW_OWNER_PID)Marshal.PtrToStructure(rowPtr, typeof(NativeMethods.MIB_TCPROW_OWNER_PID));
+                    rowPtr = IntPtr.Add(rowPtr, rowSize);
+                    if (row.state != 2) continue; // MIB_TCP_STATE_LISTEN
+
+                    string ip = new IPAddress(BitConverter.GetBytes(row.localAddr)).ToString();
+                    if (!string.Equals(ip, "127.0.0.1", StringComparison.Ordinal) &&
+                        !string.Equals(ip, "0.0.0.0", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+                    int port = (int)(((row.localPort & 0xFF) << 8) | ((row.localPort >> 8) & 0xFF));
+                    AddListeningEntry(dedup, pidNames, port, "TCP", ip, (int)row.owningPid);
+                }
+            }
+            catch
+            {
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+
+        private static void CollectListeningV6(Dictionary<string, ListeningPortItem> dedup, Dictionary<int, string> pidNames)
+        {
+            int size = 0;
+            uint probe = NativeMethods.GetExtendedTcpTable(IntPtr.Zero, ref size, true, NativeMethods.AF_INET6, NativeMethods.TCP_TABLE_OWNER_PID_ALL, 0);
+            if ((probe != NativeMethods.ERROR_INSUFFICIENT_BUFFER && probe != 0) || size <= 4) return;
+
+            IntPtr buffer = Marshal.AllocHGlobal(size);
+            try
+            {
+                if (NativeMethods.GetExtendedTcpTable(buffer, ref size, true, NativeMethods.AF_INET6, NativeMethods.TCP_TABLE_OWNER_PID_ALL, 0) != 0)
+                {
+                    return;
+                }
+                int count = Marshal.ReadInt32(buffer);
+                int rowSize = Marshal.SizeOf(typeof(NativeMethods.MIB_TCP6ROW_OWNER_PID));
+                IntPtr rowPtr = IntPtr.Add(buffer, 4);
+                for (int i = 0; i < count; i++)
+                {
+                    NativeMethods.MIB_TCP6ROW_OWNER_PID row = (NativeMethods.MIB_TCP6ROW_OWNER_PID)Marshal.PtrToStructure(rowPtr, typeof(NativeMethods.MIB_TCP6ROW_OWNER_PID));
+                    rowPtr = IntPtr.Add(rowPtr, rowSize);
+                    if (row.state != 2 || row.localAddr == null) continue;
+
+                    string ip = new IPAddress(row.localAddr).ToString();
+                    if (!string.Equals(ip, "::1", StringComparison.Ordinal) &&
+                        !string.Equals(ip, "::", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+                    int port = (int)(((row.localPort & 0xFF) << 8) | ((row.localPort >> 8) & 0xFF));
+                    AddListeningEntry(dedup, pidNames, port, "TCPv6", ip, (int)row.owningPid);
+                }
+            }
+            catch
+            {
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+
+        private static void AddListeningEntry(
+            Dictionary<string, ListeningPortItem> dedup,
+            Dictionary<int, string> pidNames,
+            int port,
+            string proto,
+            string localIp,
+            int pid)
+        {
+            if (port <= 0) return;
+
+            string rawName;
+            if (!pidNames.TryGetValue(pid, out rawName))
+            {
+                rawName = ResolveSafeProcessName(pid);
+                pidNames[pid] = rawName;
+            }
+
+            bool isProtected = pid <= 4 || BottleneckAdvisorService.IsProtectedSystemProcess(rawName);
+            // Only keep user-owned listening ports (skip critical OS RPC listeners)
+            if (isProtected)
+            {
+                return;
+            }
+
+            string key = port + "|" + pid;
+            if (dedup.ContainsKey(key)) return;
+
+            string friendly = MapDevPortProcessDisplay(rawName);
+            dedup[key] = new ListeningPortItem
+            {
+                Port = port,
+                Protocol = proto,
+                LocalAddress = localIp,
+                Pid = pid,
+                ProcessName = rawName,
+                DisplayName = friendly,
+                IsCommonDevPort = CommonDevPorts.Contains(port),
+                IsProtectedSystem = isProtected
+            };
+        }
+
+        private static string ResolveSafeProcessName(int pid)
+        {
+            if (pid == 0) return "Idle";
+            if (pid == 4) return "System";
+            try
+            {
+                using (Process p = Process.GetProcessById(pid))
+                {
+                    return !string.IsNullOrEmpty(p.ProcessName) ? p.ProcessName : ("PID " + pid);
+                }
+            }
+            catch
+            {
+                return "PID " + pid;
+            }
+        }
+
+        private static string MapDevPortProcessDisplay(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return "App";
+            switch (raw.ToLowerInvariant())
+            {
+                case "node": return "Node";
+                case "python":
+                case "python3":
+                case "py": return "Python";
+                case "uvicorn": return "Uvicorn";
+                case "dotnet": return ".NET";
+                case "ollama":
+                case "ollama_app": return "Ollama";
+                case "com.docker.backend":
+                case "docker": return "Docker";
+                default:
+                    return raw.Length > 1 ? (char.ToUpperInvariant(raw[0]) + raw.Substring(1)) : raw;
+            }
         }
 
         private class GroupAccumulator
@@ -257,22 +540,26 @@ namespace Pebble.Services
                 string query = "SELECT ProcessId, Name, CommandLine FROM Win32_Process WHERE " +
                                "Name='node.exe' OR Name='python.exe' OR Name='python3.exe' OR Name='git.exe' OR Name='dotnet.exe' OR Name='bun.exe'";
                 using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(query))
+                using (ManagementObjectCollection results = searcher.Get())
                 {
-                    foreach (ManagementObject obj in searcher.Get())
+                    foreach (ManagementObject obj in results)
                     {
-                        try
+                        using (obj)
                         {
-                            int pid = Convert.ToInt32(obj["ProcessId"]);
-                            string name = Convert.ToString(obj["Name"]) ?? string.Empty;
-                            string cmd = Convert.ToString(obj["CommandLine"]) ?? string.Empty;
-                            string hint = ExtractIntentHint(name, cmd);
-                            if (!string.IsNullOrEmpty(hint))
+                            try
                             {
-                                hints[pid] = hint;
+                                int pid = Convert.ToInt32(obj["ProcessId"]);
+                                string name = Convert.ToString(obj["Name"]) ?? string.Empty;
+                                string cmd = Convert.ToString(obj["CommandLine"]) ?? string.Empty;
+                                string hint = ExtractIntentHint(name, cmd);
+                                if (!string.IsNullOrEmpty(hint))
+                                {
+                                    hints[pid] = hint;
+                                }
                             }
-                        }
-                        catch
-                        {
+                            catch
+                            {
+                            }
                         }
                     }
                 }

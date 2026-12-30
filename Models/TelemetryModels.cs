@@ -6,9 +6,23 @@ namespace Pebble.Models
     public class ProcessConsumerItem
     {
         public string DisplayName { get; set; }
+        public string RawProcessName { get; set; }
         public long MemoryBytes { get; set; }
         public double CpuPercent { get; set; }
         public int InstanceCount { get; set; }
+        public int[] ProcessIds { get; set; }
+
+        public ProcessConsumerItem()
+        {
+            ProcessIds = new int[0];
+        }
+    }
+
+    public class ThermalSensorItem
+    {
+        public string Label { get; set; }
+        public string ZoneKey { get; set; }
+        public double Celsius { get; set; }
     }
 
     public class DiskUsageItem
@@ -23,6 +37,7 @@ namespace Pebble.Models
     {
         public double CpuPercent { get; set; }
         public double? CpuTempCelsius { get; set; }
+        public List<ThermalSensorItem> ThermalSensors { get; set; }
 
         public double RamPercent { get; set; }
         public double RamUsedGb { get; set; }
@@ -46,8 +61,10 @@ namespace Pebble.Models
         public bool BatterySaver { get; set; }
 
         public TimeSpan Uptime { get; set; }
+        public double? SystemDriveFreeGb { get; set; }
         public List<DiskUsageItem> Disks { get; set; }
         public List<ProcessConsumerItem> TopProcesses { get; set; }
+        public List<ProcessConsumerItem> AdvisorProcesses { get; set; }
 
         public SystemSnapshot()
         {
@@ -57,6 +74,8 @@ namespace Pebble.Models
             GpuHistory = new double[0];
             Disks = new List<DiskUsageItem>();
             TopProcesses = new List<ProcessConsumerItem>();
+            AdvisorProcesses = new List<ProcessConsumerItem>();
+            ThermalSensors = new List<ThermalSensorItem>();
         }
     }
 
@@ -68,14 +87,28 @@ namespace Pebble.Models
         public bool IsBusy { get; set; }
     }
 
+    public class ListeningPortItem
+    {
+        public int Port { get; set; }
+        public string Protocol { get; set; }
+        public string LocalAddress { get; set; }
+        public int Pid { get; set; }
+        public string ProcessName { get; set; }
+        public string DisplayName { get; set; }
+        public bool IsCommonDevPort { get; set; }
+        public bool IsProtectedSystem { get; set; }
+    }
+
     public class DevActivitySnapshot
     {
         public int ActiveCount { get; set; }
         public List<DevActivityItem> Items { get; set; }
+        public List<ListeningPortItem> ListeningPorts { get; set; }
 
         public DevActivitySnapshot()
         {
             Items = new List<DevActivityItem>();
+            ListeningPorts = new List<ListeningPortItem>();
         }
     }
 
@@ -107,6 +140,12 @@ namespace Pebble.Models
         public DateTime UpdatedAt { get; set; }
         public List<DailyForecastItem> DailyForecast { get; set; }
 
+        public bool AirQualityAvailable { get; set; }
+        public bool AqiStale { get; set; }
+        public int UsAqi { get; set; }
+        public double Pm25 { get; set; }
+        public string AqiCategory { get; set; }
+
         public WeatherSnapshot()
         {
             DailyForecast = new List<DailyForecastItem>();
@@ -120,17 +159,71 @@ namespace Pebble.Models
         List = 2
     }
 
+    public enum MediaSessionState
+    {
+        Unknown = 0,
+        Playing = 1,
+        Paused = 2,
+        Stopped = 3,
+        Closed = 4
+    }
+
     public class MediaSessionSummary
     {
+        public string SessionKey { get; set; }
         public string AppId { get; set; }
         public string DisplayName { get; set; }
         public bool IsPlaying { get; set; }
         public bool IsSelected { get; set; }
     }
 
+    public class MediaSessionCardItem
+    {
+        public string SessionKey { get; set; }
+        public string SourceAppId { get; set; }
+        public string DisplayName { get; set; }
+        public string Title { get; set; }
+        public string Artist { get; set; }
+        public string Album { get; set; }
+        public MediaSessionState PlaybackState { get; set; }
+        public bool IsPlaying { get; set; }
+        public bool IsCurrent { get; set; }
+        public bool IsLoading { get; set; }
+        public byte[] ThumbnailBytes { get; set; }
+
+        public bool CanPlayPause { get; set; }
+        public bool CanPlay { get; set; }
+        public bool CanPause { get; set; }
+        public bool CanSkipNext { get; set; }
+        public bool CanSkipPrevious { get; set; }
+        public bool CanSeek { get; set; }
+        public bool CanShuffle { get; set; }
+        public bool CanRepeat { get; set; }
+        public bool? IsShuffleActive { get; set; }
+        public MediaRepeatState RepeatMode { get; set; }
+
+        public bool HasTimeline { get; set; }
+        public TimeSpan StartTime { get; set; }
+        public TimeSpan EndTime { get; set; }
+        public TimeSpan Position { get; set; }
+        public DateTime TimelineLastUpdatedUtc { get; set; }
+        public DateTime LastUpdatedUtc { get; set; }
+
+        public MediaSessionCardItem()
+        {
+            SessionKey = string.Empty;
+            SourceAppId = string.Empty;
+            DisplayName = string.Empty;
+            Title = string.Empty;
+            Artist = string.Empty;
+            Album = string.Empty;
+        }
+    }
+
     public class MediaSnapshot
     {
         public bool HasSession { get; set; }
+        public string PrimarySessionKey { get; set; }
         public bool IsPlaying { get; set; }
         public string Title { get; set; }
         public string Artist { get; set; }
@@ -155,10 +248,46 @@ namespace Pebble.Models
         public DateTime TimelineLastUpdatedUtc { get; set; }
 
         public List<MediaSessionSummary> Sessions { get; set; }
+        public List<MediaSessionCardItem> ActiveSessionCards { get; set; }
 
         public MediaSnapshot()
         {
+            PrimarySessionKey = string.Empty;
             Sessions = new List<MediaSessionSummary>();
+            ActiveSessionCards = new List<MediaSessionCardItem>();
+        }
+    }
+
+    public class NetworkEndpointEntry
+    {
+        public string Protocol { get; set; }
+        public string RemoteAddress { get; set; }
+        public int RemotePort { get; set; }
+        public int LocalPort { get; set; }
+        public string ResolvedHostname { get; set; }
+        public string PortServiceLabel { get; set; }
+        public string TcpState { get; set; }
+    }
+
+    public class NetworkAppUsage
+    {
+        public string ProcessKey { get; set; }
+        public string DisplayName { get; set; }
+        public string Description { get; set; }
+        public string CompanyName { get; set; }
+        public string ExecutablePath { get; set; }
+        public bool PathAccessDenied { get; set; }
+        public int PrimaryPid { get; set; }
+        public int[] Pids { get; set; }
+        public int EstablishedCount { get; set; }
+        public int TotalConnectionCount { get; set; }
+        public bool HasRecentActivity { get; set; }
+        public List<NetworkEndpointEntry> Endpoints { get; set; }
+
+        public NetworkAppUsage()
+        {
+            Pids = new int[0];
+            Endpoints = new List<NetworkEndpointEntry>();
         }
     }
 
@@ -172,37 +301,41 @@ namespace Pebble.Models
         public string ProbeMethod { get; set; }
         public string PublicIp { get; set; }
         public double[] DownHistoryKb { get; set; }
+        public int TotalActiveSockets { get; set; }
+        public List<NetworkAppUsage> ActiveApps { get; set; }
 
         public NetworkSnapshot()
         {
             DownHistoryKb = new double[0];
+            ActiveApps = new List<NetworkAppUsage>();
         }
     }
 
-    public enum AiProviderState
+    public class CpuProcessItem
     {
-        Connected = 0,
-        Offline = 1,
-        NotConfigured = 2,
-        Unavailable = 3
+        public int Pid { get; set; }
+        public string RawProcessName { get; set; }
+        public string DisplayName { get; set; }
+        public double CpuPercent { get; set; }
+        public long MemoryBytes { get; set; }
+        public ulong CreationTimeTicks { get; set; }
+        public bool AccessDenied { get; set; }
     }
 
-    public class AiProviderUsage
+    public class CpuMonitorSnapshot
     {
-        public string ProviderName { get; set; }
-        public AiProviderState State { get; set; }
-        public string PrimaryMetric { get; set; }
-        public string SecondaryMetric { get; set; }
-    }
+        public List<CpuProcessItem> Processes { get; set; }
+        public int TotalProcessCount { get; set; }
+        public int LogicalCoreCount { get; set; }
+        public double SampleElapsedMs { get; set; }
+        public bool IsInitializing { get; set; }
+        public string ErrorMessage { get; set; }
+        public DateTime UpdatedAtUtc { get; set; }
 
-    public class AiUsageSnapshot
-    {
-        public List<AiProviderUsage> Providers { get; set; }
-        public DateTime UpdatedAt { get; set; }
-
-        public AiUsageSnapshot()
+        public CpuMonitorSnapshot()
         {
-            Providers = new List<AiProviderUsage>();
+            Processes = new List<CpuProcessItem>();
+            ErrorMessage = string.Empty;
         }
     }
 }

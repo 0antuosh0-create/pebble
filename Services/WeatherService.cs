@@ -15,13 +15,26 @@ namespace Pebble.Services
 
     public class WeatherService : IWeatherProvider
     {
-        public const double TehranLatitude = 35.6892;
-        public const double TehranLongitude = 51.3890;
-        public const string TehranDisplayName = "Tehran";
+        public const double BandarAbbasLatitude = 27.1865;
+        public const double BandarAbbasLongitude = 56.2808;
+        public const string BandarAbbasDisplayName = "Bandar Abbas";
 
         private static readonly HttpClient Http = CreateHttpClient();
         private WeatherSnapshot _lastSuccessful;
         private DateTime _rateLimitedUntilUtc = DateTime.MinValue;
+        private bool _hasLastAqi;
+        private int _lastUsAqi;
+        private double _lastPm25;
+        private string _lastAqiCategory = string.Empty;
+
+        private class AirQualityFetchResult
+        {
+            public bool Available;
+            public bool Stale;
+            public int UsAqi;
+            public double Pm25;
+            public string Category;
+        }
 
         private static HttpClient CreateHttpClient()
         {
@@ -40,13 +53,15 @@ namespace Pebble.Services
         {
             _lastSuccessful = null;
             _rateLimitedUntilUtc = DateTime.MinValue;
+            _hasLastAqi = false;
         }
 
         public async Task<WeatherSnapshot> GetWeatherAsync(AppSettings settings, bool forceRefresh)
         {
+            bool wantAqi = settings == null || settings.ShowAirQuality;
             if (DateTime.UtcNow < _rateLimitedUntilUtc)
             {
-                return BuildFallback("Rate limited", true);
+                return BuildFallback("Rate limited", true, wantAqi);
             }
 
             try
@@ -54,18 +69,23 @@ namespace Pebble.Services
                 string url = string.Format(
                     CultureInfo.InvariantCulture,
                     "https://api.open-meteo.com/v1/forecast?latitude={0:F4}&longitude={1:F4}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=4&timezone=Asia%2FTehran",
-                    TehranLatitude, TehranLongitude);
+                    BandarAbbasLatitude, BandarAbbasLongitude);
 
-                using (HttpResponseMessage resp = await Http.GetAsync(url))
+                Task<AirQualityFetchResult> aqiTask = wantAqi ? FetchAirQualityAsync() : Task.FromResult(new AirQualityFetchResult());
+                Task<HttpResponseMessage> weatherRespTask = Http.GetAsync(url);
+
+                await Task.WhenAll(weatherRespTask, aqiTask);
+
+                using (HttpResponseMessage resp = weatherRespTask.Result)
                 {
                     if ((int)resp.StatusCode == 429)
                     {
                         _rateLimitedUntilUtc = DateTime.UtcNow.AddMinutes(5);
-                        return BuildFallback("Rate limited", true);
+                        return BuildFallback("Rate limited", true, wantAqi);
                     }
                     if (!resp.IsSuccessStatusCode)
                     {
-                        return BuildFallback("Unavailable", false);
+                        return BuildFallback("Unavailable", false, wantAqi);
                     }
 
                     string json = await resp.Content.ReadAsStringAsync();
@@ -73,14 +93,14 @@ namespace Pebble.Services
                     Dictionary<string, object> current = JsonHelper.GetDict(root, "current");
                     if (current == null)
                     {
-                        return BuildFallback("Unavailable", false);
+                        return BuildFallback("Unavailable", false, wantAqi);
                     }
 
                     WeatherSnapshot snap = new WeatherSnapshot();
                     snap.Available = true;
                     snap.IsStale = false;
                     snap.IsRateLimited = false;
-                    snap.LocationName = TehranDisplayName;
+                    snap.LocationName = BandarAbbasDisplayName;
                     snap.TemperatureCelsius = JsonHelper.GetDouble(current, "temperature_2m", 0);
                     snap.FeelsLikeCelsius = JsonHelper.GetDouble(current, "apparent_temperature", snap.TemperatureCelsius);
                     snap.HumidityPercent = JsonHelper.GetInt(current, "relative_humidity_2m", 0);
@@ -91,6 +111,7 @@ namespace Pebble.Services
                     snap.UpdatedAt = DateTime.Now;
 
                     ParseDailyForecast(root, snap);
+                    ApplyAqiResult(snap, wantAqi ? aqiTask.Result : null);
 
                     _lastSuccessful = snap;
                     return snap;
@@ -98,11 +119,106 @@ namespace Pebble.Services
             }
             catch
             {
-                return BuildFallback("Offline", false);
+                return BuildFallback("Offline", false, wantAqi);
             }
         }
 
-        private WeatherSnapshot BuildFallback(string reason, bool rateLimited)
+        private async Task<AirQualityFetchResult> FetchAirQualityAsync()
+        {
+            try
+            {
+                string aqiUrl = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "https://air-quality-api.open-meteo.com/v1/air-quality?latitude={0:F4}&longitude={1:F4}&current=us_aqi,pm2_5",
+                    BandarAbbasLatitude, BandarAbbasLongitude);
+
+                using (HttpResponseMessage resp = await Http.GetAsync(aqiUrl))
+                {
+                    if (resp.IsSuccessStatusCode)
+                    {
+                        string json = await resp.Content.ReadAsStringAsync();
+                        int aqi;
+                        double pm25;
+                        if (ParseAirQualityJson(json, out aqi, out pm25))
+                        {
+                            string cat = MapUsAqiCategory(aqi);
+                            _hasLastAqi = true;
+                            _lastUsAqi = aqi;
+                            _lastPm25 = pm25;
+                            _lastAqiCategory = cat;
+                            return new AirQualityFetchResult
+                            {
+                                Available = true,
+                                Stale = false,
+                                UsAqi = aqi,
+                                Pm25 = pm25,
+                                Category = cat
+                            };
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            if (_hasLastAqi)
+            {
+                return new AirQualityFetchResult
+                {
+                    Available = true,
+                    Stale = true,
+                    UsAqi = _lastUsAqi,
+                    Pm25 = _lastPm25,
+                    Category = _lastAqiCategory
+                };
+            }
+            return new AirQualityFetchResult { Available = false };
+        }
+
+        public static bool ParseAirQualityJson(string json, out int usAqi, out double pm25)
+        {
+            usAqi = 0;
+            pm25 = 0;
+            try
+            {
+                Dictionary<string, object> root = JsonHelper.ParseObject(json);
+                Dictionary<string, object> cur = JsonHelper.GetDict(root, "current");
+                if (cur == null || !cur.ContainsKey("us_aqi")) return false;
+                usAqi = JsonHelper.GetInt(cur, "us_aqi", -1);
+                if (usAqi < 0) return false;
+                pm25 = JsonHelper.GetDouble(cur, "pm2_5", 0.0);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static string MapUsAqiCategory(int usAqi)
+        {
+            if (usAqi <= 50) return "Good";
+            if (usAqi <= 100) return "Moderate";
+            if (usAqi <= 150) return "Unhealthy for Sensitive";
+            if (usAqi <= 200) return "Unhealthy";
+            if (usAqi <= 300) return "Very Unhealthy";
+            return "Hazardous";
+        }
+
+        private static void ApplyAqiResult(WeatherSnapshot snap, AirQualityFetchResult aqi)
+        {
+            if (aqi != null && aqi.Available)
+            {
+                snap.AirQualityAvailable = true;
+                snap.AqiStale = aqi.Stale;
+                snap.UsAqi = aqi.UsAqi;
+                snap.Pm25 = aqi.Pm25;
+                snap.AqiCategory = aqi.Category;
+            }
+        }
+
+        private WeatherSnapshot BuildFallback(string reason, bool rateLimited, bool wantAqi)
         {
             if (_lastSuccessful != null)
             {
@@ -111,7 +227,7 @@ namespace Pebble.Services
                     Available = true,
                     IsStale = true,
                     IsRateLimited = rateLimited,
-                    LocationName = TehranDisplayName,
+                    LocationName = BandarAbbasDisplayName,
                     TemperatureCelsius = _lastSuccessful.TemperatureCelsius,
                     FeelsLikeCelsius = _lastSuccessful.FeelsLikeCelsius,
                     TodayHighCelsius = _lastSuccessful.TodayHighCelsius,
@@ -123,7 +239,12 @@ namespace Pebble.Services
                     IsDay = _lastSuccessful.IsDay,
                     ErrorMessage = reason,
                     UpdatedAt = _lastSuccessful.UpdatedAt,
-                    DailyForecast = new List<DailyForecastItem>(_lastSuccessful.DailyForecast)
+                    DailyForecast = new List<DailyForecastItem>(_lastSuccessful.DailyForecast),
+                    AirQualityAvailable = wantAqi && _lastSuccessful.AirQualityAvailable,
+                    AqiStale = true,
+                    UsAqi = _lastSuccessful.UsAqi,
+                    Pm25 = _lastSuccessful.Pm25,
+                    AqiCategory = _lastSuccessful.AqiCategory
                 };
             }
 
@@ -132,8 +253,13 @@ namespace Pebble.Services
                 Available = false,
                 IsStale = true,
                 IsRateLimited = rateLimited,
-                LocationName = TehranDisplayName,
-                ErrorMessage = reason
+                LocationName = BandarAbbasDisplayName,
+                ErrorMessage = reason,
+                AirQualityAvailable = wantAqi && _hasLastAqi,
+                AqiStale = true,
+                UsAqi = _lastUsAqi,
+                Pm25 = _lastPm25,
+                AqiCategory = _lastAqiCategory
             };
         }
 

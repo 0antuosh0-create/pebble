@@ -8,6 +8,7 @@ using System.Management;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
+using Microsoft.Win32.SafeHandles;
 using Pebble.Interop;
 using Pebble.Models;
 
@@ -16,6 +17,7 @@ namespace Pebble.Services
     public interface ISystemMonitor
     {
         Task<SystemSnapshot> SampleAsync(int maxProcesses, bool showAllDisks, bool includeDetailedLists, bool forceRefresh);
+        Task<SystemSnapshot> SampleAsync(int maxProcesses, bool showAllDisks, bool includeDetailedLists, bool includeAdvisorData, bool forceRefresh);
     }
 
     public class SystemMonitorService : ISystemMonitor, IDisposable
@@ -27,8 +29,14 @@ namespace Pebble.Services
         private ulong _prevUser;
         private bool _hasPrevCpuSample;
 
-        private readonly Dictionary<int, TimeSpan> _prevProcCpu = new Dictionary<int, TimeSpan>();
-        private DateTime _prevProcTimestamp = DateTime.UtcNow;
+        private struct ProcCpuBaseline
+        {
+            public ulong CreationTime;
+            public TimeSpan TotalCpu;
+        }
+
+        private readonly Dictionary<int, ProcCpuBaseline> _prevProcCpu = new Dictionary<int, ProcCpuBaseline>();
+        private long _prevProcTimestampTicks;
 
         private readonly Queue<double> _cpuHistory = new Queue<double>(HistoryCapacity);
         private readonly Queue<double> _ramHistory = new Queue<double>(HistoryCapacity);
@@ -47,11 +55,31 @@ namespace Pebble.Services
         private DateTime _lastTempQuery = DateTime.MinValue;
         private double? _cachedCpuTemp;
 
+        private bool _pdhThermalSupported = true;
+        private DateTime _lastThermalPdhInit = DateTime.MinValue;
+        private DateTime _lastThermalZonesPoll = DateTime.MinValue;
+        private readonly List<ThermalZoneCounter> _pdhThermalCounters = new List<ThermalZoneCounter>();
+        private List<ThermalSensorItem> _cachedThermalZones = new List<ThermalSensorItem>();
+
+        private DateTime _lastExtraThermalPoll = DateTime.MinValue;
+        private List<ThermalSensorItem> _cachedExtraThermals = new List<ThermalSensorItem>();
+
+        private class ThermalZoneCounter
+        {
+            public string ZoneKey;
+            public string Label;
+            public PerformanceCounter Counter;
+        }
+
         private DateTime _lastDiskQuery = DateTime.MinValue;
         private List<DiskUsageItem> _cachedDisks = new List<DiskUsageItem>();
 
+        private DateTime _lastSystemDriveQuery = DateTime.MinValue;
+        private double? _cachedSystemDriveFreeGb;
+
         private DateTime _lastProcQuery = DateTime.MinValue;
         private List<ProcessConsumerItem> _cachedProcs = new List<ProcessConsumerItem>();
+        private List<ProcessConsumerItem> _cachedAdvisorProcs = new List<ProcessConsumerItem>();
 
         private DateTime _lastPdhRefresh = DateTime.MinValue;
         private readonly List<PerformanceCounter> _pdhGpuCounters = new List<PerformanceCounter>();
@@ -122,6 +150,11 @@ namespace Pebble.Services
 
         public Task<SystemSnapshot> SampleAsync(int maxProcesses, bool showAllDisks, bool includeDetailedLists, bool forceRefresh)
         {
+            return SampleAsync(maxProcesses, showAllDisks, includeDetailedLists, false, forceRefresh);
+        }
+
+        public Task<SystemSnapshot> SampleAsync(int maxProcesses, bool showAllDisks, bool includeDetailedLists, bool includeAdvisorData, bool forceRefresh)
+        {
             return Task.Run(delegate
             {
                 SystemSnapshot snap = new SystemSnapshot();
@@ -141,15 +174,30 @@ namespace Pebble.Services
                     {
                         _lastDiskQuery = DateTime.UtcNow;
                         _cachedDisks = SampleDisks(showAllDisks);
+                        UpdateCachedSystemDriveFreeFromDisks(_cachedDisks);
                     }
                     snap.Disks = _cachedDisks;
+                }
 
+                if (includeAdvisorData)
+                {
+                    if (forceRefresh || (DateTime.UtcNow - _lastSystemDriveQuery).TotalSeconds >= 60 || !_cachedSystemDriveFreeGb.HasValue)
+                    {
+                        _lastSystemDriveQuery = DateTime.UtcNow;
+                        _cachedSystemDriveFreeGb = SampleSystemDriveFreeGb();
+                    }
+                    snap.SystemDriveFreeGb = _cachedSystemDriveFreeGb;
+                }
+
+                if (includeDetailedLists || includeAdvisorData)
+                {
                     if (forceRefresh || (DateTime.UtcNow - _lastProcQuery).TotalSeconds >= 5 || _cachedProcs.Count == 0)
                     {
                         _lastProcQuery = DateTime.UtcNow;
                         _cachedProcs = SampleTopProcesses(maxProcesses);
                     }
                     snap.TopProcesses = _cachedProcs;
+                    snap.AdvisorProcesses = _cachedAdvisorProcs;
                 }
 
                 GpuReading gpu = SampleGpu(forceRefresh, includeDetailedLists);
@@ -160,6 +208,11 @@ namespace Pebble.Services
                 snap.GpuTempCelsius = gpu.TempCelsius;
                 snap.VramUsedGb = gpu.VramUsedGb;
                 snap.VramTotalGb = gpu.VramTotalGb;
+
+                if (includeDetailedLists)
+                {
+                    PopulateThermalSensors(snap, forceRefresh);
+                }
 
                 if (gpu.Available && gpu.UtilPercent.HasValue)
                 {
@@ -188,13 +241,20 @@ namespace Pebble.Services
         {
             try
             {
-                _prevProcTimestamp = DateTime.UtcNow;
+                _prevProcTimestampTicks = Stopwatch.GetTimestamp();
                 Process[] procs = Process.GetProcesses();
                 foreach (Process p in procs)
                 {
                     try
                     {
-                        _prevProcCpu[p.Id] = p.TotalProcessorTime;
+                        ulong creation = GetProcessCreationTime(p.Id);
+                        if (creation > 0)
+                        {
+                            ProcCpuBaseline b;
+                            b.CreationTime = creation;
+                            b.TotalCpu = p.TotalProcessorTime;
+                            _prevProcCpu[p.Id] = b;
+                        }
                     }
                     catch
                     {
@@ -208,6 +268,25 @@ namespace Pebble.Services
             catch
             {
             }
+        }
+
+        private static ulong GetProcessCreationTime(int pid)
+        {
+            IntPtr hProc = NativeMethods.OpenProcess(NativeMethods.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (hProc == IntPtr.Zero) return 0;
+            try
+            {
+                NativeMethods.FILETIME c, e, k, u;
+                if (NativeMethods.GetProcessTimes(hProc, out c, out e, out k, out u))
+                {
+                    return c.ToUInt64();
+                }
+            }
+            finally
+            {
+                NativeMethods.CloseHandle(hProc);
+            }
+            return 0;
         }
 
         private double SampleCpuPercent()
@@ -318,7 +397,219 @@ namespace Pebble.Services
             return list;
         }
 
+        private void UpdateCachedSystemDriveFreeFromDisks(List<DiskUsageItem> disks)
+        {
+            try
+            {
+                string sysName = Path.GetPathRoot(Environment.SystemDirectory).TrimEnd('\\');
+                foreach (DiskUsageItem d in disks)
+                {
+                    if (string.Equals(d.Name, sysName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _cachedSystemDriveFreeGb = Math.Max(0.0, d.TotalGb - d.UsedGb);
+                        _lastSystemDriveQuery = DateTime.UtcNow;
+                        return;
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private static double? SampleSystemDriveFreeGb()
+        {
+            try
+            {
+                string sysDrive = Path.GetPathRoot(Environment.SystemDirectory);
+                DriveInfo info = new DriveInfo(sysDrive);
+                if (info.IsReady)
+                {
+                    return info.AvailableFreeSpace / (1024.0 * 1024.0 * 1024.0);
+                }
+            }
+            catch
+            {
+            }
+            return null;
+        }
+
         private double? SampleCpuTemp()
+        {
+            List<ThermalSensorItem> zones = SampleThermalZones(false);
+            if (zones.Count > 0)
+            {
+                ThermalSensorItem preferred = null;
+                foreach (ThermalSensorItem item in zones)
+                {
+                    string k = (item.ZoneKey ?? string.Empty).ToLowerInvariant();
+                    if (k.Contains("cpu") || k.Contains("pkg") || k.Contains("tz01"))
+                    {
+                        preferred = item;
+                        break;
+                    }
+                }
+                if (preferred == null)
+                {
+                    preferred = zones[0];
+                }
+                _cachedCpuTemp = preferred.Celsius;
+                return _cachedCpuTemp;
+            }
+
+            return SampleAcpiFallbackTemp();
+        }
+
+        private List<ThermalSensorItem> SampleThermalZones(bool forceRefresh)
+        {
+            if (!_pdhThermalSupported)
+            {
+                return _cachedThermalZones;
+            }
+
+            if (!forceRefresh && (DateTime.UtcNow - _lastThermalZonesPoll).TotalSeconds < 4 && _cachedThermalZones.Count > 0)
+            {
+                return _cachedThermalZones;
+            }
+            _lastThermalZonesPoll = DateTime.UtcNow;
+
+            try
+            {
+                if (_pdhThermalCounters.Count == 0 && (forceRefresh || (DateTime.UtcNow - _lastThermalPdhInit).TotalSeconds >= 45))
+                {
+                    _lastThermalPdhInit = DateTime.UtcNow;
+                    InitializeThermalZoneCounters();
+                }
+
+                List<ThermalSensorItem> results = new List<ThermalSensorItem>();
+                for (int i = 0; i < _pdhThermalCounters.Count; i++)
+                {
+                    ThermalZoneCounter tz = _pdhThermalCounters[i];
+                    try
+                    {
+                        float raw = tz.Counter.NextValue();
+                        double c;
+                        if (raw > 200.0f && raw < 420.0f)
+                        {
+                            c = raw - 273.15;
+                        }
+                        else if (raw >= 5.0f && raw <= 115.0f)
+                        {
+                            c = raw;
+                        }
+                        else
+                        {
+                            continue;
+                        }
+
+                        if (c >= 5.0 && c <= 115.0)
+                        {
+                            results.Add(new ThermalSensorItem
+                            {
+                                ZoneKey = tz.ZoneKey,
+                                Label = tz.Label,
+                                Celsius = c
+                            });
+                        }
+                    }
+                    catch
+                    {
+                    }
+                }
+
+                _cachedThermalZones = results;
+            }
+            catch
+            {
+                _pdhThermalSupported = false;
+            }
+
+            return _cachedThermalZones;
+        }
+
+        private void InitializeThermalZoneCounters()
+        {
+            DisposeThermalZoneCounters();
+            try
+            {
+                if (!PerformanceCounterCategory.Exists("Thermal Zone Information"))
+                {
+                    _pdhThermalSupported = false;
+                    return;
+                }
+
+                PerformanceCounterCategory cat = new PerformanceCounterCategory("Thermal Zone Information");
+                string[] instances = cat.GetInstanceNames();
+                if (instances == null || instances.Length == 0)
+                {
+                    return;
+                }
+
+                Array.Sort(instances, StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < instances.Length; i++)
+                {
+                    string inst = instances[i];
+                    try
+                    {
+                        PerformanceCounter pc = new PerformanceCounter("Thermal Zone Information", "Temperature", inst, true);
+                        _pdhThermalCounters.Add(new ThermalZoneCounter
+                        {
+                            ZoneKey = "tz:" + inst,
+                            Label = FormatThermalZoneLabel(inst, instances.Length),
+                            Counter = pc
+                        });
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+            catch
+            {
+                _pdhThermalSupported = false;
+            }
+        }
+
+        private static string FormatThermalZoneLabel(string instanceName, int totalCount)
+        {
+            string lower = (instanceName ?? string.Empty).ToLowerInvariant();
+            if (lower.Contains("cpu") || lower.Contains("pkg") || lower.Contains("tcpu"))
+            {
+                return "CPU Package";
+            }
+            if (lower.Contains("pch") || lower.Contains("chipset"))
+            {
+                return "Chipset / PCH";
+            }
+            if (lower.Contains("gpu"))
+            {
+                return "GPU Zone";
+            }
+            if (lower.Contains("amb") || lower.Contains("skin") || lower.Contains("chassis"))
+            {
+                return "Chassis / Ambient";
+            }
+
+            string suffix = instanceName ?? string.Empty;
+            int dotIdx = suffix.LastIndexOf('.');
+            if (dotIdx >= 0 && dotIdx + 1 < suffix.Length)
+            {
+                suffix = suffix.Substring(dotIdx + 1);
+            }
+            suffix = suffix.Trim('\\', ' ').ToUpperInvariant();
+            if (string.IsNullOrEmpty(suffix))
+            {
+                suffix = "ZONE";
+            }
+
+            if (totalCount == 1)
+            {
+                return string.Format("CPU / System ({0})", suffix);
+            }
+            return string.Format("Thermal Zone ({0})", suffix);
+        }
+
+        private double? SampleAcpiFallbackTemp()
         {
             if (!_acpiTempSupported)
             {
@@ -333,20 +624,24 @@ namespace Pebble.Services
             try
             {
                 using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(@"root\WMI", "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature"))
+                using (ManagementObjectCollection results = searcher.Get())
                 {
                     double sum = 0;
                     int count = 0;
-                    foreach (ManagementObject obj in searcher.Get())
+                    foreach (ManagementObject obj in results)
                     {
-                        object raw = obj["CurrentTemperature"];
-                        if (raw != null)
+                        using (obj)
                         {
-                            double kelvinTenths = Convert.ToDouble(raw, CultureInfo.InvariantCulture);
-                            double c = (kelvinTenths / 10.0) - 273.15;
-                            if (c > 5.0 && c < 120.0)
+                            object raw = obj["CurrentTemperature"];
+                            if (raw != null)
                             {
-                                sum += c;
-                                count++;
+                                double kelvinTenths = Convert.ToDouble(raw, CultureInfo.InvariantCulture);
+                                double c = (kelvinTenths / 10.0) - 273.15;
+                                if (c > 5.0 && c < 115.0)
+                                {
+                                    sum += c;
+                                    count++;
+                                }
                             }
                         }
                     }
@@ -365,15 +660,327 @@ namespace Pebble.Services
             return null;
         }
 
+        private void PopulateThermalSensors(SystemSnapshot snap, bool forceRefresh)
+        {
+            List<ThermalSensorItem> list = new List<ThermalSensorItem>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            List<ThermalSensorItem> zones = SampleThermalZones(forceRefresh);
+            foreach (ThermalSensorItem z in zones)
+            {
+                if (z != null && !string.IsNullOrEmpty(z.ZoneKey) && seen.Add(z.ZoneKey))
+                {
+                    list.Add(new ThermalSensorItem
+                    {
+                        ZoneKey = z.ZoneKey,
+                        Label = z.Label,
+                        Celsius = z.Celsius
+                    });
+                }
+            }
+
+            if (!snap.CpuTempCelsius.HasValue && list.Count > 0)
+            {
+                snap.CpuTempCelsius = list[0].Celsius;
+            }
+            else if (zones.Count == 0 && snap.CpuTempCelsius.HasValue && seen.Add("acpi:cpu"))
+            {
+                list.Add(new ThermalSensorItem
+                {
+                    ZoneKey = "acpi:cpu",
+                    Label = "CPU / System",
+                    Celsius = snap.CpuTempCelsius.Value
+                });
+            }
+
+            if (snap.GpuAvailable && snap.GpuTempCelsius.HasValue && snap.GpuTempCelsius.Value >= 5.0 && snap.GpuTempCelsius.Value <= 115.0)
+            {
+                if (seen.Add("gpu:core"))
+                {
+                    list.Add(new ThermalSensorItem
+                    {
+                        ZoneKey = "gpu:core",
+                        Label = "GPU Core",
+                        Celsius = snap.GpuTempCelsius.Value
+                    });
+                }
+            }
+
+            if (forceRefresh || (DateTime.UtcNow - _lastExtraThermalPoll).TotalSeconds >= 20)
+            {
+                _lastExtraThermalPoll = DateTime.UtcNow;
+                _cachedExtraThermals = SampleExtraHardwareThermals();
+            }
+
+            foreach (ThermalSensorItem extra in _cachedExtraThermals)
+            {
+                if (extra != null && !string.IsNullOrEmpty(extra.ZoneKey) && seen.Add(extra.ZoneKey))
+                {
+                    list.Add(new ThermalSensorItem
+                    {
+                        ZoneKey = extra.ZoneKey,
+                        Label = extra.Label,
+                        Celsius = extra.Celsius
+                    });
+                }
+            }
+
+            snap.ThermalSensors = list;
+        }
+
+        private static List<ThermalSensorItem> SampleExtraHardwareThermals()
+        {
+            List<ThermalSensorItem> extras = new List<ThermalSensorItem>();
+            SampleNvmeTemperatures(extras);
+            SampleBatteryTemperature(extras);
+            return extras;
+        }
+
+        private static void SampleNvmeTemperatures(List<ThermalSensorItem> output)
+        {
+            List<ThermalSensorItem> found = new List<ThermalSensorItem>();
+            int consecutiveMissing = 0;
+
+            for (int i = 0; i < 4; i++)
+            {
+                string path = @"\\.\PhysicalDrive" + i.ToString(CultureInfo.InvariantCulture);
+                using (SafeFileHandle handle = NativeMethods.CreateFile(
+                    path,
+                    0,
+                    NativeMethods.FILE_SHARE_READ_WRITE,
+                    IntPtr.Zero,
+                    NativeMethods.OPEN_EXISTING,
+                    0,
+                    IntPtr.Zero))
+                {
+                    if (handle.IsInvalid)
+                    {
+                        consecutiveMissing++;
+                        if (consecutiveMissing >= 2)
+                        {
+                            break;
+                        }
+                        continue;
+                    }
+
+                    consecutiveMissing = 0;
+                    IntPtr inBuf = IntPtr.Zero;
+                    IntPtr outBuf = IntPtr.Zero;
+                    try
+                    {
+                        inBuf = Marshal.AllocHGlobal(12);
+                        Marshal.WriteInt32(inBuf, 0, 50); // StorageDeviceTemperatureProperty
+                        Marshal.WriteInt32(inBuf, 4, 0);  // PropertyStandardQuery
+                        Marshal.WriteInt32(inBuf, 8, 0);
+
+                        const int outSize = 512;
+                        outBuf = Marshal.AllocHGlobal(outSize);
+                        int bytesReturned;
+                        if (NativeMethods.DeviceIoControl(
+                            handle,
+                            NativeMethods.IOCTL_STORAGE_QUERY_PROPERTY,
+                            inBuf,
+                            12,
+                            outBuf,
+                            outSize,
+                            out bytesReturned,
+                            IntPtr.Zero) && bytesReturned >= 30)
+                        {
+                            short infoCount = Marshal.ReadInt16(outBuf, 12);
+                            if (infoCount >= 1)
+                            {
+                                short tempC = Marshal.ReadInt16(outBuf, 28);
+                                if (tempC >= 5 && tempC <= 115)
+                                {
+                                    found.Add(new ThermalSensorItem
+                                    {
+                                        ZoneKey = "ssd:" + i.ToString(CultureInfo.InvariantCulture),
+                                        Label = "SSD " + i.ToString(CultureInfo.InvariantCulture),
+                                        Celsius = tempC
+                                    });
+                                }
+                            }
+                        }
+                    }
+                    catch
+                    {
+                    }
+                    finally
+                    {
+                        if (inBuf != IntPtr.Zero) Marshal.FreeHGlobal(inBuf);
+                        if (outBuf != IntPtr.Zero) Marshal.FreeHGlobal(outBuf);
+                    }
+                }
+            }
+
+            if (found.Count == 1)
+            {
+                found[0].Label = "SSD / NVMe";
+            }
+            output.AddRange(found);
+        }
+
+        private static void SampleBatteryTemperature(List<ThermalSensorItem> output)
+        {
+            Guid batGuid = new Guid("72631e54-78a4-11d0-bcf7-00aa00b7b32a");
+            IntPtr hDevInfo = NativeMethods.SetupDiGetClassDevs(
+                ref batGuid,
+                IntPtr.Zero,
+                IntPtr.Zero,
+                NativeMethods.DIGCF_PRESENT | NativeMethods.DIGCF_DEVICEINTERFACE);
+
+            if (hDevInfo == IntPtr.Zero || hDevInfo == new IntPtr(-1))
+            {
+                return;
+            }
+
+            try
+            {
+                NativeMethods.SP_DEVICE_INTERFACE_DATA ifData = new NativeMethods.SP_DEVICE_INTERFACE_DATA();
+                ifData.cbSize = Marshal.SizeOf(typeof(NativeMethods.SP_DEVICE_INTERFACE_DATA));
+
+                if (!NativeMethods.SetupDiEnumDeviceInterfaces(hDevInfo, IntPtr.Zero, ref batGuid, 0, ref ifData))
+                {
+                    return;
+                }
+
+                int reqSize = 0;
+                NativeMethods.SetupDiGetDeviceInterfaceDetail(hDevInfo, ref ifData, IntPtr.Zero, 0, out reqSize, IntPtr.Zero);
+                if (reqSize <= 4 || reqSize > 4096)
+                {
+                    return;
+                }
+
+                IntPtr detailBuf = Marshal.AllocHGlobal(reqSize);
+                try
+                {
+                    int headerSize = IntPtr.Size == 8 ? 8 : 4 + Marshal.SystemDefaultCharSize;
+                    Marshal.WriteInt32(detailBuf, 0, headerSize);
+
+                    int actualReq;
+                    if (!NativeMethods.SetupDiGetDeviceInterfaceDetail(hDevInfo, ref ifData, detailBuf, reqSize, out actualReq, IntPtr.Zero))
+                    {
+                        return;
+                    }
+
+                    string devPath = Marshal.PtrToStringAuto(new IntPtr(detailBuf.ToInt64() + 4));
+                    if (string.IsNullOrEmpty(devPath))
+                    {
+                        return;
+                    }
+
+                    const uint genericReadWrite = 0xC0000000;
+                    using (SafeFileHandle batHandle = NativeMethods.CreateFile(
+                        devPath,
+                        genericReadWrite,
+                        NativeMethods.FILE_SHARE_READ_WRITE,
+                        IntPtr.Zero,
+                        NativeMethods.OPEN_EXISTING,
+                        0,
+                        IntPtr.Zero))
+                    {
+                        if (batHandle.IsInvalid)
+                        {
+                            return;
+                        }
+
+                        IntPtr ioBuf = Marshal.AllocHGlobal(16);
+                        try
+                        {
+                            Marshal.WriteInt32(ioBuf, 0, 0); // wait timeout ms
+                            int retBytes;
+                            if (!NativeMethods.DeviceIoControl(
+                                batHandle,
+                                NativeMethods.IOCTL_BATTERY_QUERY_TAG,
+                                ioBuf,
+                                4,
+                                ioBuf,
+                                4,
+                                out retBytes,
+                                IntPtr.Zero) || retBytes < 4)
+                            {
+                                return;
+                            }
+
+                            int batTag = Marshal.ReadInt32(ioBuf, 0);
+                            if (batTag == 0)
+                            {
+                                return;
+                            }
+
+                            Marshal.WriteInt32(ioBuf, 0, batTag);
+                            Marshal.WriteInt32(ioBuf, 4, 3); // BatteryTemperature = 3
+                            Marshal.WriteInt32(ioBuf, 8, 0); // AtRate
+
+                            if (NativeMethods.DeviceIoControl(
+                                batHandle,
+                                NativeMethods.IOCTL_BATTERY_QUERY_INFORMATION,
+                                ioBuf,
+                                12,
+                                ioBuf,
+                                4,
+                                out retBytes,
+                                IntPtr.Zero) && retBytes >= 4)
+                            {
+                                uint rawTenthsK = unchecked((uint)Marshal.ReadInt32(ioBuf, 0));
+                                if (rawTenthsK > 0 && rawTenthsK != uint.MaxValue)
+                                {
+                                    double c = (rawTenthsK / 10.0) - 273.15;
+                                    if (c >= 5.0 && c <= 85.0)
+                                    {
+                                        output.Add(new ThermalSensorItem
+                                        {
+                                            ZoneKey = "bat:pack",
+                                            Label = "Battery Pack",
+                                            Celsius = c
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            Marshal.FreeHGlobal(ioBuf);
+                        }
+                    }
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(detailBuf);
+                }
+            }
+            catch
+            {
+            }
+            finally
+            {
+                NativeMethods.SetupDiDestroyDeviceInfoList(hDevInfo);
+            }
+        }
+
+        private void DisposeThermalZoneCounters()
+        {
+            for (int i = 0; i < _pdhThermalCounters.Count; i++)
+            {
+                try { _pdhThermalCounters[i].Counter.Dispose(); } catch { }
+            }
+            _pdhThermalCounters.Clear();
+        }
+
         private List<ProcessConsumerItem> SampleTopProcesses(int maxCount)
         {
-            DateTime now = DateTime.UtcNow;
-            double elapsedMs = Math.Max(200.0, (now - _prevProcTimestamp).TotalMilliseconds);
-            _prevProcTimestamp = now;
+            long nowTicks = Stopwatch.GetTimestamp();
+            double elapsedMs = (_prevProcTimestampTicks > 0 && Stopwatch.Frequency > 0)
+                ? ((nowTicks - _prevProcTimestampTicks) * 1000.0 / Stopwatch.Frequency)
+                : 1000.0;
+            elapsedMs = Math.Max(200.0, elapsedMs);
+            _prevProcTimestampTicks = nowTicks;
             int coreCount = Math.Max(1, Environment.ProcessorCount);
 
             Dictionary<string, ProcessConsumerItem> grouped = new Dictionary<string, ProcessConsumerItem>(StringComparer.OrdinalIgnoreCase);
-            Dictionary<int, TimeSpan> nextCpuMap = new Dictionary<int, TimeSpan>();
+            Dictionary<string, List<int>> groupPids = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, long> dominantMem = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<int, ProcCpuBaseline> nextCpuMap = new Dictionary<int, ProcCpuBaseline>();
 
             Process[] processes = null;
             try
@@ -392,22 +999,38 @@ namespace Pebble.Services
                         long privMem = p.PrivateMemorySize64;
                         long mem = privMem > 0 ? privMem : p.WorkingSet64;
                         double cpuPct = 0.0;
-                        try
+                        IntPtr hProc = NativeMethods.OpenProcess(NativeMethods.PROCESS_QUERY_LIMITED_INFORMATION, false, p.Id);
+                        if (hProc != IntPtr.Zero)
                         {
-                            TimeSpan cpuTime = p.TotalProcessorTime;
-                            nextCpuMap[p.Id] = cpuTime;
-                            TimeSpan prevTime;
-                            if (_prevProcCpu.TryGetValue(p.Id, out prevTime))
+                            try
                             {
-                                double deltaMs = (cpuTime - prevTime).TotalMilliseconds;
-                                if (deltaMs >= 0)
+                                NativeMethods.FILETIME c, e, k, u;
+                                if (NativeMethods.GetProcessTimes(hProc, out c, out e, out k, out u))
                                 {
-                                    cpuPct = (deltaMs / (elapsedMs * coreCount)) * 100.0;
+                                    ulong creation = c.ToUInt64();
+                                    ulong total100ns = k.ToUInt64() + u.ToUInt64();
+                                    TimeSpan cpuTime = TimeSpan.FromTicks((long)total100ns);
+
+                                    ProcCpuBaseline nb;
+                                    nb.CreationTime = creation;
+                                    nb.TotalCpu = cpuTime;
+                                    nextCpuMap[p.Id] = nb;
+
+                                    ProcCpuBaseline prevBase;
+                                    if (_prevProcCpu.TryGetValue(p.Id, out prevBase) && prevBase.CreationTime == creation)
+                                    {
+                                        double deltaMs = (cpuTime - prevBase.TotalCpu).TotalMilliseconds;
+                                        if (deltaMs >= 0)
+                                        {
+                                            cpuPct = Math.Min(100.0, (deltaMs / (elapsedMs * coreCount)) * 100.0);
+                                        }
+                                    }
                                 }
                             }
-                        }
-                        catch
-                        {
+                            finally
+                            {
+                                NativeMethods.CloseHandle(hProc);
+                            }
                         }
 
                         string friendly = ToFriendlyProcessName(rawName);
@@ -416,11 +1039,20 @@ namespace Pebble.Services
                         {
                             item = new ProcessConsumerItem();
                             item.DisplayName = friendly;
+                            item.RawProcessName = rawName;
                             grouped[friendly] = item;
+                            groupPids[friendly] = new List<int>();
+                            dominantMem[friendly] = -1;
                         }
                         item.MemoryBytes += mem;
                         item.CpuPercent += cpuPct;
                         item.InstanceCount += 1;
+                        groupPids[friendly].Add(p.Id);
+                        if (mem > dominantMem[friendly])
+                        {
+                            dominantMem[friendly] = mem;
+                            item.RawProcessName = rawName;
+                        }
                     }
                     catch
                     {
@@ -436,15 +1068,46 @@ namespace Pebble.Services
             }
 
             _prevProcCpu.Clear();
-            foreach (KeyValuePair<int, TimeSpan> kv in nextCpuMap)
+            foreach (KeyValuePair<int, ProcCpuBaseline> kv in nextCpuMap)
             {
                 _prevProcCpu[kv.Key] = kv.Value;
             }
 
-            return grouped.Values
+            foreach (KeyValuePair<string, ProcessConsumerItem> kv in grouped)
+            {
+                List<int> pids;
+                if (groupPids.TryGetValue(kv.Key, out pids))
+                {
+                    kv.Value.ProcessIds = pids.ToArray();
+                }
+            }
+
+            List<ProcessConsumerItem> byMem = grouped.Values
                 .OrderByDescending(delegate(ProcessConsumerItem x) { return x.MemoryBytes; })
-                .Take(maxCount)
                 .ToList();
+
+            List<ProcessConsumerItem> advisorList = new List<ProcessConsumerItem>();
+            HashSet<string> seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < byMem.Count && i < 8; i++)
+            {
+                advisorList.Add(byMem[i]);
+                seenNames.Add(byMem[i].DisplayName);
+            }
+            List<ProcessConsumerItem> byCpu = grouped.Values
+                .OrderByDescending(delegate(ProcessConsumerItem x) { return x.CpuPercent; })
+                .Take(4)
+                .ToList();
+            for (int i = 0; i < byCpu.Count; i++)
+            {
+                if (!seenNames.Contains(byCpu[i].DisplayName))
+                {
+                    advisorList.Add(byCpu[i]);
+                    seenNames.Add(byCpu[i].DisplayName);
+                }
+            }
+            _cachedAdvisorProcs = advisorList;
+
+            return byMem.Take(maxCount).ToList();
         }
 
         private GpuReading SampleGpu(bool forceRefresh, bool detailedMode)
@@ -770,6 +1433,8 @@ namespace Pebble.Services
 
         public void Dispose()
         {
+            DisposeThermalZoneCounters();
+
             for (int i = 0; i < _pdhGpuCounters.Count; i++)
             {
                 try { _pdhGpuCounters[i].Dispose(); } catch { }

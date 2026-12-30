@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
@@ -13,6 +14,7 @@ using System.Windows.Shapes;
 using Forms = System.Windows.Forms;
 using Pebble.Interop;
 using Pebble.Models;
+using Pebble.Services;
 using MediaColor = System.Windows.Media.Color;
 using MediaBrush = System.Windows.Media.Brush;
 using MediaBrushes = System.Windows.Media.Brushes;
@@ -27,6 +29,8 @@ namespace Pebble.UI
         public Action ToggleClickThrough { get; set; }
         public Action<WindowLayerMode> SetLayerMode { get; set; }
         public Action<ThemePreference> SetTheme { get; set; }
+        public Action<AwakeModePreference> SetAwakeMode { get; set; }
+        public Action<int> SetAwakeDuration { get; set; }
         public Action RefreshNow { get; set; }
         public Action ResetPosition { get; set; }
         public Action OpenSettings { get; set; }
@@ -130,7 +134,43 @@ namespace Pebble.UI
                 menu, palette, "Slate",
                 settings.Theme == ThemePreference.Dark,
                 delegate { if (callbacks.SetTheme != null) callbacks.SetTheme(ThemePreference.Dark); }));
-            rootStack.Children.Add(CreateSegmentBorder(palette, themeGrid, new Thickness(2, 0, 2, 2)));
+            rootStack.Children.Add(CreateSegmentBorder(palette, themeGrid, new Thickness(2, 0, 2, 7)));
+
+            // 1-click Stay Awake (Caffeine) segmented selector + auto-off duration
+            rootStack.Children.Add(CreateSegmentLabel("STAY AWAKE", palette));
+            UniformGrid awakeGrid = new UniformGrid { Columns = 3 };
+            awakeGrid.Children.Add(CreateSegmentButton(
+                menu, palette, "Off",
+                settings.AwakeMode == AwakeModePreference.Off,
+                delegate { if (callbacks.SetAwakeMode != null) callbacks.SetAwakeMode(AwakeModePreference.Off); }));
+            awakeGrid.Children.Add(CreateSegmentButton(
+                menu, palette, "Display",
+                settings.AwakeMode == AwakeModePreference.KeepDisplayAwake,
+                delegate { if (callbacks.SetAwakeMode != null) callbacks.SetAwakeMode(AwakeModePreference.KeepDisplayAwake); }));
+            awakeGrid.Children.Add(CreateSegmentButton(
+                menu, palette, "System",
+                settings.AwakeMode == AwakeModePreference.KeepSystemAwake,
+                delegate { if (callbacks.SetAwakeMode != null) callbacks.SetAwakeMode(AwakeModePreference.KeepSystemAwake); }));
+            rootStack.Children.Add(CreateSegmentBorder(palette, awakeGrid, new Thickness(2, 0, 2, 4)));
+
+            UniformGrid durGrid = new UniformGrid { Columns = 4 };
+            durGrid.Children.Add(CreateSegmentButton(
+                menu, palette, "30m",
+                settings.AwakeDurationMinutes == 30,
+                delegate { if (callbacks.SetAwakeDuration != null) callbacks.SetAwakeDuration(30); }));
+            durGrid.Children.Add(CreateSegmentButton(
+                menu, palette, "1h",
+                settings.AwakeDurationMinutes == 60,
+                delegate { if (callbacks.SetAwakeDuration != null) callbacks.SetAwakeDuration(60); }));
+            durGrid.Children.Add(CreateSegmentButton(
+                menu, palette, "2h",
+                settings.AwakeDurationMinutes == 120,
+                delegate { if (callbacks.SetAwakeDuration != null) callbacks.SetAwakeDuration(120); }));
+            durGrid.Children.Add(CreateSegmentButton(
+                menu, palette, "∞",
+                settings.AwakeDurationMinutes == 0,
+                delegate { if (callbacks.SetAwakeDuration != null) callbacks.SetAwakeDuration(0); }));
+            rootStack.Children.Add(CreateSegmentBorder(palette, durGrid, new Thickness(2, 0, 2, 2)));
 
             rootStack.Children.Add(CreateDivider(palette));
 
@@ -150,11 +190,73 @@ namespace Pebble.UI
                 menu, palette, IconExitGeom, "Exit Pebble", string.Empty, false, true, callbacks.ExitApp));
 
             menu.Tag = rootStack;
-            menu.Template = BuildMenuControlTemplate(palette);
+            menu.Template = BuildMenuControlTemplate(palette, 248.0);
             return menu;
         }
 
-        private static ControlTemplate BuildMenuControlTemplate(PebblePalette palette)
+        public static ContextMenu BuildAudioDeviceMenu(
+            List<AudioOutputDeviceItem> devices,
+            PebblePalette palette,
+            UIElement placementTarget,
+            Action<string> onSelectDevice)
+        {
+            ContextMenu menu = new ContextMenu
+            {
+                Background = MediaBrushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0),
+                HasDropShadow = false,
+                SnapsToDevicePixels = true
+            };
+
+            if (placementTarget != null)
+            {
+                menu.PlacementTarget = placementTarget;
+                menu.Placement = PlacementMode.Bottom;
+                menu.VerticalOffset = 4.0;
+            }
+            else
+            {
+                menu.Placement = PlacementMode.MousePoint;
+            }
+
+            StackPanel stack = new StackPanel { Orientation = Orientation.Vertical };
+            stack.Children.Add(CreateSegmentLabel("AUDIO OUTPUT", palette));
+
+            if (devices == null || devices.Count == 0)
+            {
+                stack.Children.Add(new TextBlock
+                {
+                    Text = "No active playback devices found.",
+                    FontSize = 11,
+                    Foreground = palette.TextMuted,
+                    Margin = new Thickness(8, 4, 8, 4)
+                });
+            }
+            else
+            {
+                for (int i = 0; i < devices.Count; i++)
+                {
+                    AudioOutputDeviceItem dev = devices[i];
+                    string capturedId = dev.Id;
+                    stack.Children.Add(CreateActionRow(
+                        menu,
+                        palette,
+                        dev.IsDefault ? "M4,10 L8,14 L16,6" : "M3,9 L7,9 L12,5 L12,19 L7,15 L3,15 Z",
+                        dev.Name,
+                        dev.IsDefault ? "Active" : string.Empty,
+                        dev.IsDefault,
+                        false,
+                        delegate { if (onSelectDevice != null) onSelectDevice(capturedId); }));
+                }
+            }
+
+            menu.Tag = stack;
+            menu.Template = BuildMenuControlTemplate(palette, 256.0);
+            return menu;
+        }
+
+        private static ControlTemplate BuildMenuControlTemplate(PebblePalette palette, double width)
         {
             ControlTemplate template = new ControlTemplate(typeof(ContextMenu));
 
@@ -173,9 +275,10 @@ namespace Pebble.UI
                 Direction = 270,
                 Opacity = palette.IsDark ? 0.50 : 0.18
             };
+            shadow.Freeze();
 
             FrameworkElementFactory cardBorder = new FrameworkElementFactory(typeof(Border));
-            cardBorder.SetValue(FrameworkElement.WidthProperty, 248.0);
+            cardBorder.SetValue(FrameworkElement.WidthProperty, width);
             cardBorder.SetValue(Border.BackgroundProperty, cardBg);
             cardBorder.SetValue(Border.BorderBrushProperty, palette.BorderBrush);
             cardBorder.SetValue(Border.BorderThicknessProperty, new Thickness(1));

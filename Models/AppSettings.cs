@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Pebble.Models
 {
@@ -49,6 +50,13 @@ namespace Pebble.Models
         CtrlF11 = 3
     }
 
+    public enum AwakeModePreference
+    {
+        Off = 0,
+        KeepDisplayAwake = 1,
+        KeepSystemAwake = 2
+    }
+
     public class ModuleVisibilitySettings
     {
         public bool ShowWeather { get; set; }
@@ -56,8 +64,8 @@ namespace Pebble.Models
         public bool ShowCalendar { get; set; }
         public bool ShowSystem { get; set; }
         public bool ShowProcesses { get; set; }
+        public bool ShowCpuMonitor { get; set; }
         public bool ShowDevActivity { get; set; }
-        public bool ShowAiUsage { get; set; }
         public bool ShowInternet { get; set; }
         public bool ShowPersonality { get; set; }
         public bool ShowQuickActions { get; set; }
@@ -69,8 +77,8 @@ namespace Pebble.Models
             ShowCalendar = true;
             ShowSystem = true;
             ShowProcesses = true;
+            ShowCpuMonitor = true;
             ShowDevActivity = true;
-            ShowAiUsage = true;
             ShowInternet = true;
             ShowPersonality = true;
             ShowQuickActions = true;
@@ -104,9 +112,13 @@ namespace Pebble.Models
         public CalendarDisplayMode CalendarMode { get; set; }
 
         public bool ShowPublicIp { get; set; }
+        public bool EnableNetworkInspector { get; set; }
+        public bool EnableReverseDnsLookup { get; set; }
         public bool ShowAllDisks { get; set; }
+        public bool ShowThermals { get; set; }
         public int ProcessCount { get; set; }
-        public bool EnableLocalSessionLogScan { get; set; }
+        public int CpuMonitorCount { get; set; }
+        public int CpuMonitorIntervalSeconds { get; set; }
 
         public bool ShowMediaControls { get; set; }
         public bool ShowAlbumArt { get; set; }
@@ -119,9 +131,38 @@ namespace Pebble.Models
 
         // Progressive disclosure defaults for secondary sections
         public bool CalendarCollapsed { get; set; }
-        public bool AiCollapsed { get; set; }
+        public bool CpuMonitorCollapsed { get; set; }
         public bool InternetCollapsed { get; set; }
         public bool BonfireKindled { get; set; }
+
+        // System Health & Bottleneck Advisor
+        public bool EnableBottleneckAdvisor { get; set; }
+        public int AdvisorRamThresholdPercent { get; set; }
+        public int AdvisorCpuThresholdPercent { get; set; }
+        public int AdvisorSingleProcessCpuPercent { get; set; }
+        public int AdvisorGpuVramThresholdPercent { get; set; }
+        public int AdvisorGpuTempThresholdC { get; set; }
+        public double AdvisorDiskFreeThresholdGb { get; set; }
+        public int AdvisorSustainedSeconds { get; set; }
+        public List<string> AdvisorIgnoredApps { get; set; }
+        public long AdvisorSnoozedUntilUtcTicks { get; set; }
+
+        // Pack of 6 lightweight modules
+        public bool EnableDevPorts { get; set; }
+        public AwakeModePreference AwakeMode { get; set; }
+        public int AwakeDurationMinutes { get; set; } // 0 = Indefinite, 30, 60, 120
+        public bool ShowAirQuality { get; set; }
+        public bool ShowAudioDeviceSwitcher { get; set; }
+        public bool EnableScratchpad { get; set; }
+        public bool EnableClipboardManager { get; set; }
+        public bool PersistClipboardHistory { get; set; }
+        public int ClipboardMaxItems { get; set; }
+        public bool ClipboardCollapsed { get; set; }
+        public bool EnableFocusTimer { get; set; }
+        public bool PauseMediaOnFocusEnd { get; set; }
+        public bool ScratchpadCollapsed { get; set; }
+        public bool FocusTimerCollapsed { get; set; }
+        public bool DevPortsCollapsed { get; set; }
 
         public ModuleVisibilitySettings Modules { get; set; }
 
@@ -144,14 +185,18 @@ namespace Pebble.Models
             EnableMediaHotkey = false;
 
             AutoDetectLocation = false;
-            ManualCity = "Tehran";
+            ManualCity = "Bandar Abbas";
             UseFahrenheit = false;
             CalendarMode = CalendarDisplayMode.Both;
 
             ShowPublicIp = false;
+            EnableNetworkInspector = true;
+            EnableReverseDnsLookup = true;
             ShowAllDisks = false;
+            ShowThermals = true;
             ProcessCount = 4;
-            EnableLocalSessionLogScan = true;
+            CpuMonitorCount = 6;
+            CpuMonitorIntervalSeconds = 3;
 
             ShowMediaControls = true;
             ShowAlbumArt = true;
@@ -163,27 +208,38 @@ namespace Pebble.Models
             PreferredMediaSource = MediaSourcePreference.Auto;
 
             CalendarCollapsed = true;
-            AiCollapsed = true;
+            CpuMonitorCollapsed = false;
             InternetCollapsed = true;
             BonfireKindled = false;
 
+            EnableBottleneckAdvisor = true;
+            AdvisorRamThresholdPercent = 85;
+            AdvisorCpuThresholdPercent = 85;
+            AdvisorSingleProcessCpuPercent = 40;
+            AdvisorGpuVramThresholdPercent = 90;
+            AdvisorGpuTempThresholdC = 85;
+            AdvisorDiskFreeThresholdGb = 10.0;
+            AdvisorSustainedSeconds = 15;
+            AdvisorIgnoredApps = new List<string>();
+            AdvisorSnoozedUntilUtcTicks = 0;
+
+            EnableDevPorts = true;
+            AwakeMode = AwakeModePreference.Off;
+            AwakeDurationMinutes = 60;
+            ShowAirQuality = true;
+            ShowAudioDeviceSwitcher = true;
+            EnableScratchpad = true;
+            EnableClipboardManager = true;
+            PersistClipboardHistory = true;
+            ClipboardMaxItems = 50;
+            ClipboardCollapsed = false;
+            EnableFocusTimer = true;
+            PauseMediaOnFocusEnd = false;
+            ScratchpadCollapsed = false;
+            FocusTimerCollapsed = true;
+            DevPortsCollapsed = true;
+
             Modules = new ModuleVisibilitySettings();
-        }
-    }
-
-    public class LocalAiSecrets
-    {
-        public string OpenRouterApiKey { get; set; }
-        public string OpenAiAdminKey { get; set; }
-        public string AnthropicAdminKey { get; set; }
-        public string OllamaBaseUrl { get; set; }
-
-        public LocalAiSecrets()
-        {
-            OpenRouterApiKey = string.Empty;
-            OpenAiAdminKey = string.Empty;
-            AnthropicAdminKey = string.Empty;
-            OllamaBaseUrl = "http://127.0.0.1:11434";
         }
     }
 }

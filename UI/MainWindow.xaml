@@ -70,6 +70,68 @@
             </Setter>
         </Style>
 
+        <Style x:Key="AdvisorChipBtn" TargetType="Button">
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="7,3"/>
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.86"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.72"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="FilterChipBtn" TargetType="Button">
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="7,2"/>
+            <Setter Property="FontSize" Value="9.8"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.7"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="QuickChipBtn" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
@@ -102,14 +164,14 @@
         </Grid.LayoutTransform>
 
         <Border x:Name="ShadowOuter"
-                CornerRadius="22.5"
-                Padding="1.5"
-                Background="#12000000">
+                CornerRadius="18"
+                Padding="1"
+                Background="#14000000">
             <Border x:Name="CardBorder"
                     Width="288"
-                    CornerRadius="21"
+                    CornerRadius="17"
                     BorderThickness="1"
-                    Padding="16,14,16,12"
+                    Padding="15,13,15,11"
                     MouseEnter="CardBorder_MouseEnter"
                     MouseLeave="CardBorder_MouseLeave"
                     MouseLeftButtonDown="CardBorder_MouseLeftButtonDown"
@@ -118,7 +180,7 @@
                     LostMouseCapture="CardBorder_LostMouseCapture"
                     MouseRightButtonUp="CardBorder_MouseRightButtonUp">
                 <StackPanel>
-                    <!-- 1. Header: Time + Tehran Weather Pill -->
+                    <!-- 1. Header: Time + Bandar Abbas Weather Pill -->
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
@@ -126,15 +188,29 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Grid.Column="0" VerticalAlignment="Center" ToolTip="Drag card to move · Double-click to expand">
-                            <TextBlock x:Name="TimeText"
-                                       Text="16:42"
-                                       FontFamily="Segoe UI Variable Display, Segoe UI"
-                                       FontSize="28"
-                                       FontWeight="SemiBold"
-                                       Typography.NumeralAlignment="Tabular"
-                                       LineHeight="30"
-                                       LineStackingStrategy="BlockLineHeight"/>
-                            <StackPanel Orientation="Horizontal" Margin="1,3,0,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="TimeText"
+                                           Text="16:42"
+                                           FontFamily="Segoe UI Variable Display, Segoe UI"
+                                           FontSize="28"
+                                           FontWeight="SemiBold"
+                                           Typography.NumeralAlignment="Tabular"
+                                           LineHeight="30"
+                                           LineStackingStrategy="BlockLineHeight"/>
+                                <Border x:Name="CompactFocusBadgePill"
+                                        CornerRadius="6"
+                                        Padding="5,1.5"
+                                        Margin="7,4,4,0"
+                                        VerticalAlignment="Center"
+                                        Visibility="Collapsed">
+                                    <TextBlock x:Name="CompactFocusBadge"
+                                               Text="25:00"
+                                               FontSize="9.5"
+                                               FontWeight="SemiBold"
+                                               Typography.NumeralAlignment="Tabular"/>
+                                </Border>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="1,3,6,0">
                                 <TextBlock x:Name="DateText" Text="Thu, Dec 3" FontSize="11.5"/>
                                 <TextBlock x:Name="DateSepText" Text=" · " FontSize="11.5"/>
                                 <TextBlock x:Name="JalaliHeaderDateText" Text="۱۲ آذر ۱۴۰۵" FlowDirection="RightToLeft" FontSize="11.5"/>
@@ -146,11 +222,36 @@
                             <StackPanel x:Name="ActionBarPanel"
                                         Orientation="Horizontal"
                                         HorizontalAlignment="Right"
-                                        Opacity="0.46"
+                                        Opacity="0.56"
                                         Margin="0,-4,-4,4">
+                                <Button x:Name="AwakeBadgeBtn"
+                                        Style="{StaticResource IconActionBtn}"
+                                        Padding="5,2"
+                                        Visibility="Collapsed"
+                                        Click="AwakeBadgeBtn_Click"
+                                        ToolTip="Stay Awake active (click to toggle)">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path x:Name="AwakeIconPath"
+                                              Width="10"
+                                              Height="10"
+                                              Stretch="Uniform"
+                                              StrokeThickness="1.6"
+                                              StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round"
+                                              StrokeLineJoin="Round"
+                                              Data="M4,8 L14,8 L14,13 C14,15.5 12,17 9,17 C6,17 4,15.5 4,13 Z M14,9.5 L16,9.5 C17,9.5 17.5,10.2 17.5,11 C17.5,11.8 17,12.5 16,12.5 L14,12.5 M7,3 L7,5.5 M11,3 L11,5.5"/>
+                                        <TextBlock x:Name="AwakeBadgeText"
+                                                   Text="1h"
+                                                   FontSize="9.5"
+                                                   FontWeight="SemiBold"
+                                                   Margin="3,0,0,0"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
                                 <Button x:Name="ExpandButton"
                                         Style="{StaticResource IconActionBtn}"
                                         Click="ExpandButton_Click"
+                                        AutomationProperties.Name="Expand or collapse Pebble"
                                         ToolTip="Expand / Collapse (Ctrl+Alt+E)">
                                     <Path x:Name="ExpandChevronPath"
                                           Width="10"
@@ -165,6 +266,7 @@
                                 <Button x:Name="MenuButton"
                                         Style="{StaticResource IconActionBtn}"
                                         Click="MenuButton_Click"
+                                        AutomationProperties.Name="Open options menu"
                                         ToolTip="Options &amp; Settings">
                                     <Path x:Name="MenuDotsPath"
                                           Width="12"
@@ -178,17 +280,33 @@
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <ContentControl x:Name="HeaderWeatherIcon" Width="20" Height="20" Margin="0,0,7,0" VerticalAlignment="Center"/>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock x:Name="HeaderTempText"
-                                                   Text="--°"
-                                                   FontSize="14.5"
-                                                   FontWeight="SemiBold"
-                                                   Typography.NumeralAlignment="Tabular"
-                                                   HorizontalAlignment="Right"
-                                                   LineHeight="16"
-                                                   LineStackingStrategy="BlockLineHeight"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <Border x:Name="AqiBadgeBorder"
+                                                    CornerRadius="5"
+                                                    Padding="4,1"
+                                                    Margin="0,0,5,0"
+                                                    VerticalAlignment="Center"
+                                                    Visibility="Collapsed">
+                                                <TextBlock x:Name="AqiBadgeText"
+                                                           Text="AQI 42"
+                                                           FontSize="9"
+                                                           FontWeight="SemiBold"
+                                                           Typography.NumeralAlignment="Tabular"/>
+                                            </Border>
+                                            <TextBlock x:Name="HeaderTempText"
+                                                       Text="--°"
+                                                       FontSize="14.5"
+                                                       FontWeight="SemiBold"
+                                                       Typography.NumeralAlignment="Tabular"
+                                                       HorizontalAlignment="Right"
+                                                       LineHeight="16"
+                                                       LineStackingStrategy="BlockLineHeight"/>
+                                        </StackPanel>
                                         <TextBlock x:Name="HeaderCityText"
-                                                   Text="Tehran"
+                                                   Text="Bandar Abbas"
                                                    FontSize="10"
+                                                   MaxWidth="96"
+                                                   TextTrimming="CharacterEllipsis"
                                                    HorizontalAlignment="Right"/>
                                     </StackPanel>
                                 </StackPanel>
@@ -335,6 +453,97 @@
                                 </Border>
                             </Grid>
                         </StackPanel>
+
+                        <!-- Silent when healthy; alert pill + expandable advice card on sustained bottleneck -->
+                        <Border x:Name="AdvisorBannerBorder"
+                                CornerRadius="11"
+                                BorderThickness="1"
+                                Padding="9,6"
+                                Margin="0,8,0,0"
+                                Visibility="Collapsed">
+                            <StackPanel>
+                                <Button x:Name="AdvisorToggleBtn"
+                                        Style="{StaticResource SectionToggleBtn}"
+                                        Padding="0"
+                                        Click="AdvisorToggleBtn_Click"
+                                        ToolTip="Click to inspect fix &amp; controls">
+                                    <DockPanel>
+                                        <Path x:Name="AdvisorChevronPath"
+                                              DockPanel.Dock="Right"
+                                              Width="8"
+                                              Height="8"
+                                              Margin="6,0,0,0"
+                                              VerticalAlignment="Center"
+                                              Stretch="Uniform"
+                                              StrokeThickness="1.7"
+                                              StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round"
+                                              Data="M4,8 L10,14 L16,8"/>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse x:Name="AdvisorDot" Width="6" Height="6" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                            <TextBlock x:Name="AdvisorPillText"
+                                                       Text=""
+                                                       FontSize="11"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       MaxWidth="206"
+                                                       VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+
+                                <StackPanel x:Name="AdvisorDetailsPanel" Visibility="Collapsed" Margin="0,6,0,0">
+                                    <TextBlock x:Name="AdvisorSuggestionText"
+                                               Text=""
+                                               FontSize="10.8"
+                                               TextWrapping="Wrap"
+                                               MaxWidth="236"
+                                               Margin="0,0,0,7"/>
+
+                                    <WrapPanel x:Name="AdvisorActionsRow">
+                                        <Button x:Name="AdvisorPrimaryBtn"
+                                                Style="{StaticResource AdvisorChipBtn}"
+                                                Content="Fix"
+                                                Margin="0,0,5,3"
+                                                Click="AdvisorPrimaryBtn_Click"/>
+                                        <Button x:Name="AdvisorCopyCmdBtn"
+                                                Style="{StaticResource AdvisorChipBtn}"
+                                                Content="Copy cmd"
+                                                Margin="0,0,5,3"
+                                                Visibility="Collapsed"
+                                                Click="AdvisorCopyCmdBtn_Click"/>
+                                        <Button x:Name="AdvisorSnoozeBtn"
+                                                Style="{StaticResource AdvisorChipBtn}"
+                                                Content="Snooze 30m"
+                                                Margin="0,0,5,3"
+                                                Click="AdvisorSnoozeBtn_Click"/>
+                                        <Button x:Name="AdvisorIgnoreBtn"
+                                                Style="{StaticResource AdvisorChipBtn}"
+                                                Content="Ignore"
+                                                Margin="0,0,0,3"
+                                                Click="AdvisorIgnoreBtn_Click"/>
+                                    </WrapPanel>
+
+                                    <StackPanel x:Name="AdvisorConfirmRow" Orientation="Horizontal" Visibility="Collapsed" Margin="0,2,0,2">
+                                        <TextBlock x:Name="AdvisorConfirmPrompt"
+                                                   Text="Confirm action?"
+                                                   FontSize="10.8"
+                                                   FontWeight="SemiBold"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,8,0"/>
+                                        <Button x:Name="AdvisorConfirmYesBtn"
+                                                Style="{StaticResource AdvisorChipBtn}"
+                                                Content="Confirm"
+                                                Margin="0,0,5,0"
+                                                Click="AdvisorConfirmYesBtn_Click"/>
+                                        <Button x:Name="AdvisorConfirmNoBtn"
+                                                Style="{StaticResource AdvisorChipBtn}"
+                                                Content="Cancel"
+                                                Click="AdvisorConfirmNoBtn_Click"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
 
                     <!-- 4. Expanded Content (Priority-ordered with progressive disclosure) -->
@@ -405,14 +614,14 @@
                                 </UniformGrid>
                             </Border>
 
-                            <!-- Multi-Day Tehran Weather Forecast -->
+                            <!-- Multi-Day Bandar Abbas Weather Forecast -->
                             <StackPanel x:Name="WeatherDetailSection">
                                 <Rectangle x:Name="DivWeather" Height="1" Margin="0,2,0,9"/>
                                 <DockPanel Margin="0,0,0,3">
-                                    <TextBlock x:Name="HdrWeather" Text="TEHRAN FORECAST" FontSize="10" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="HdrWeather" Text="BANDAR ABBAS FORECAST" FontSize="10" FontWeight="SemiBold"/>
                                     <TextBlock x:Name="WeatherConditionText" Text="--" FontSize="11" DockPanel.Dock="Right" HorizontalAlignment="Right"/>
                                 </DockPanel>
-                                <TextBlock x:Name="WeatherMetaText" Text="Loading Tehran forecast…" FontSize="11.5" Margin="0,0,0,7" Typography.NumeralAlignment="Tabular"/>
+                                <TextBlock x:Name="WeatherMetaText" Text="Loading Bandar Abbas forecast…" FontSize="11.5" Margin="0,0,0,7" Typography.NumeralAlignment="Tabular"/>
                                 <Border x:Name="ForecastPillBorder" CornerRadius="11" Padding="10,7" Visibility="Collapsed">
                                     <Grid x:Name="ForecastGrid">
                                         <Grid.ColumnDefinitions>
@@ -425,7 +634,7 @@
                                 </Border>
                             </StackPanel>
 
-                            <!-- Now Playing (Windows SMTC + Switching + Seek + Controls + Master Volume) -->
+                            <!-- Now Playing (True Multi-Session Windows SMTC + Independent Controls + Master Volume) -->
                             <StackPanel x:Name="NowPlayingSection">
                                 <Rectangle x:Name="DivMedia" Height="1" Margin="0,10,0,9"/>
                                 <DockPanel Margin="0,0,0,6">
@@ -438,132 +647,77 @@
                                               Data="M12,3 L12,13.55 C11.41,13.21 10.73,13 10,13 C7.79,13 6,14.79 6,17 C6,19.21 7.79,21 10,21 C12.21,21 14,19.21 14,17 L14,7 L18,7 L18,3 L12,3 Z"/>
                                         <TextBlock x:Name="HdrMedia" Text="NOW PLAYING" FontSize="10" FontWeight="SemiBold"/>
                                     </StackPanel>
-                                    <StackPanel x:Name="MediaSessionsPanel" Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="MediaSessionCountText"
+                                               Text=""
+                                               FontSize="9.5"
+                                               DockPanel.Dock="Right"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
+                                               Typography.NumeralAlignment="Tabular"/>
                                 </DockPanel>
-                                <TextBlock x:Name="NothingPlayingText" Text="Nothing playing" FontSize="11" Visibility="Visible"/>
+                                <TextBlock x:Name="NothingPlayingText" Text="No active media sessions" FontSize="11" Visibility="Visible"/>
 
-                                <StackPanel x:Name="MediaContentGrid"
-                                            Visibility="Collapsed"
-                                            MouseEnter="MediaCard_MouseEnter"
-                                            MouseLeave="MediaCard_MouseLeave">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Border x:Name="AlbumArtBorder"
-                                                Grid.Column="0"
-                                                Width="38"
-                                                Height="38"
-                                                CornerRadius="8"
-                                                Margin="0,0,10,0"
-                                                ClipToBounds="True"
-                                                Visibility="Collapsed">
-                                            <Image x:Name="AlbumArtImage" Stretch="UniformToFill"/>
-                                        </Border>
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,6,0" ClipToBounds="True">
-                                            <Grid x:Name="MediaTitleClip" Height="18" ClipToBounds="True">
-                                                <TextBlock x:Name="MediaTitleText"
-                                                           Text=""
-                                                           FontSize="12.5"
-                                                           FontWeight="SemiBold"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           VerticalAlignment="Center">
-                                                    <TextBlock.RenderTransform>
-                                                        <TranslateTransform x:Name="MediaTitleMarquee" X="0"/>
-                                                    </TextBlock.RenderTransform>
-                                                </TextBlock>
-                                            </Grid>
-                                            <TextBlock x:Name="MediaSubtitleText"
-                                                       Text=""
-                                                       FontSize="11"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       Margin="0,1,0,0"/>
-                                        </StackPanel>
-                                        <TextBlock x:Name="MediaSourceText"
-                                                   Grid.Column="2"
-                                                   Text=""
-                                                   FontSize="10"
-                                                   VerticalAlignment="Top"
-                                                   Margin="0,2,0,0"/>
-                                    </Grid>
+                                <!-- Independent Stacked Multi-Session Media Cards -->
+                                <ScrollViewer x:Name="MultiSessionScroll"
+                                              MaxHeight="244"
+                                              VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              Visibility="Collapsed">
+                                    <StackPanel x:Name="MultiSessionCardsPanel"/>
+                                </ScrollViewer>
 
-                                    <!-- Clickable / Draggable Progress Seekbar -->
-                                    <StackPanel x:Name="MediaTimelinePanel" Margin="0,8,0,0" Visibility="Collapsed">
-                                        <Border x:Name="MediaSeekBarHost"
-                                                Height="12"
-                                                Background="Transparent"
-                                                Cursor="Hand"
-                                                MouseLeftButtonDown="MediaSeekBarHost_MouseLeftButtonDown"
-                                                MouseMove="MediaSeekBarHost_MouseMove"
-                                                MouseLeftButtonUp="MediaSeekBarHost_MouseLeftButtonUp">
-                                            <Grid VerticalAlignment="Center" Height="4">
-                                                <Border x:Name="MediaSeekTrack" CornerRadius="2"/>
-                                                <Border x:Name="MediaSeekFill" CornerRadius="2" HorizontalAlignment="Left" Width="0"/>
-                                            </Grid>
-                                        </Border>
-                                        <DockPanel Margin="0,0,0,2">
-                                            <TextBlock x:Name="MediaElapsedText" Text="0:00" FontSize="10" Typography.NumeralAlignment="Tabular"/>
-                                            <TextBlock x:Name="MediaRemainingText" Text="-0:00" FontSize="10" DockPanel.Dock="Right" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
-                                        </DockPanel>
-                                    </StackPanel>
-
-                                    <!-- Transport Controls + Shuffle/Repeat + Compact Volume -->
-                                    <Grid x:Name="MediaControlsPanel" Margin="0,5,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-
-                                        <StackPanel Grid.Column="0" x:Name="MediaExtraLeftPanel" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button x:Name="MediaShuffleBtn" Style="{StaticResource IconActionBtn}" Padding="5,4" Click="MediaShuffleBtn_Click" ToolTip="Shuffle">
-                                                <Path x:Name="MediaShuffleIcon" Width="11" Height="10" Stretch="Uniform" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M2,7 L6,7 L15,17 L20,17 M18,15 L20.5,17 L18,19 M2,17 L6,17 L9,13.5 M13,9.5 L15,7 L20,7 M18,5 L20.5,7 L18,9"/>
-                                            </Button>
-                                            <Button x:Name="MediaRepeatBtn" Style="{StaticResource IconActionBtn}" Padding="5,4" Click="MediaRepeatBtn_Click" ToolTip="Repeat">
-                                                <Path x:Name="MediaRepeatIcon" Width="11" Height="10" Stretch="Uniform" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M17,2 L21,6 L17,10 M3,11 L3,8 C3,6.9 3.9,6 5,6 L21,6 M7,22 L3,18 L7,14 M21,13 L21,16 C21,17.1 20.1,18 19,18 L3,18"/>
-                                            </Button>
-                                        </StackPanel>
-
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                            <Button x:Name="MediaSeekBackBtn" Style="{StaticResource IconActionBtn}" Padding="5,4" Click="MediaSeekBackBtn_Click" ToolTip="Back 10s">
-                                                <TextBlock x:Name="MediaSeekBackTxt" Text="-10" FontSize="9.5" FontWeight="SemiBold"/>
-                                            </Button>
-                                            <Button x:Name="MediaPrevBtn" Style="{StaticResource IconActionBtn}" Padding="6,4" Click="MediaPrevBtn_Click" ToolTip="Previous track">
-                                                <Path x:Name="MediaPrevIcon" Width="10" Height="10" Stretch="Uniform" Data="M6,5 L8,5 L8,19 L6,19 Z M9.5,12 L18,6 L18,18 Z"/>
-                                            </Button>
-                                            <Button x:Name="MediaPlayPauseBtn" Style="{StaticResource IconActionBtn}" Padding="9,5" Margin="2,0" Click="MediaPlayPauseBtn_Click" ToolTip="Play / Pause">
-                                                <Path x:Name="MediaPlayPauseIcon" Width="10" Height="11" Stretch="Uniform" Data="M6,5 L10,5 L10,19 L6,19 Z M14,5 L18,5 L18,19 L14,19 Z"/>
-                                            </Button>
-                                            <Button x:Name="MediaNextBtn" Style="{StaticResource IconActionBtn}" Padding="6,4" Click="MediaNextBtn_Click" ToolTip="Next track">
-                                                <Path x:Name="MediaNextIcon" Width="10" Height="10" Stretch="Uniform" Data="M6,6 L14.5,12 L6,18 Z M16,5 L18,5 L18,19 L16,19 Z"/>
-                                            </Button>
-                                            <Button x:Name="MediaSeekFwdBtn" Style="{StaticResource IconActionBtn}" Padding="5,4" Click="MediaSeekFwdBtn_Click" ToolTip="Forward 10s">
-                                                <TextBlock x:Name="MediaSeekFwdTxt" Text="+10" FontSize="9.5" FontWeight="SemiBold"/>
-                                            </Button>
-                                        </StackPanel>
-
-                                        <StackPanel Grid.Column="2" x:Name="MediaVolumePanel" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button x:Name="MediaMuteBtn" Style="{StaticResource IconActionBtn}" Padding="4,4" Click="QaMuteBtn_Click" ToolTip="Master Volume / Mute">
+                                <!-- Shared Compact System Master Volume & Audio Device Row -->
+                                <StackPanel x:Name="MediaSystemAudioPanel" Margin="0,6,0,0">
+                                    <DockPanel x:Name="MediaVolumePanel">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button x:Name="MediaMuteBtn" Style="{StaticResource IconActionBtn}" Padding="4,3" Click="QaMuteBtn_Click" ToolTip="Master Volume / Mute">
                                                 <Path x:Name="MediaMuteIcon" Width="10" Height="10" Stretch="Uniform" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M3,9 L7,9 L12,5 L12,19 L7,15 L3,15 Z M15.5,8.5 C17,10 17,14 15.5,15.5"/>
                                             </Button>
                                             <Border x:Name="VolumeBarHost"
-                                                    Width="40"
+                                                    Width="64"
                                                     Height="14"
                                                     Background="Transparent"
                                                     Cursor="Hand"
+                                                    Margin="2,0,0,0"
                                                     MouseLeftButtonDown="VolumeBarHost_MouseLeftButtonDown"
                                                     MouseMove="VolumeBarHost_MouseMove"
                                                     MouseLeftButtonUp="VolumeBarHost_MouseLeftButtonUp"
                                                     ToolTip="System Master Volume">
                                                 <Grid VerticalAlignment="Center" Height="3.5">
                                                     <Border x:Name="VolumeTrack" CornerRadius="1.75"/>
-                                                    <Border x:Name="VolumeFill" CornerRadius="1.75" HorizontalAlignment="Left" Width="20"/>
+                                                    <Border x:Name="VolumeFill" CornerRadius="1.75" HorizontalAlignment="Left" Width="28"/>
                                                 </Grid>
                                             </Border>
                                         </StackPanel>
-                                    </Grid>
+
+                                        <DockPanel x:Name="AudioDeviceRow" DockPanel.Dock="Right" HorizontalAlignment="Right" Visibility="Collapsed">
+                                            <Button x:Name="AudioDeviceBtn"
+                                                    Style="{StaticResource AdvisorChipBtn}"
+                                                    Padding="7,2"
+                                                    MaxWidth="200"
+                                                    Click="AudioDeviceBtn_Click"
+                                                    ToolTip="Switch default Windows audio output">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="AudioDeviceNameText"
+                                                               Text="Speakers"
+                                                               FontSize="9.8"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               MaxWidth="168"
+                                                               VerticalAlignment="Center"/>
+                                                    <Path x:Name="AudioDeviceChevronPath"
+                                                          Width="7"
+                                                          Height="7"
+                                                          Margin="5,0,0,0"
+                                                          VerticalAlignment="Center"
+                                                          Stretch="Uniform"
+                                                          StrokeThickness="1.6"
+                                                          StrokeStartLineCap="Round"
+                                                          StrokeEndLineCap="Round"
+                                                          Data="M4,8 L10,14 L16,8"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DockPanel>
+                                    </DockPanel>
                                 </StackPanel>
                             </StackPanel>
 
@@ -605,6 +759,291 @@
                                     <TextBlock x:Name="DevCountBadge" Text="" FontSize="10" DockPanel.Dock="Right" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
                                 </DockPanel>
                                 <StackPanel x:Name="DevList"/>
+
+                                <!-- Collapsible Local Dev Ports -->
+                                <StackPanel x:Name="DevPortsSection" Margin="0,6,0,0">
+                                    <Button x:Name="DevPortsToggleBtn" Style="{StaticResource SectionToggleBtn}" Click="DevPortsToggleBtn_Click" ToolTip="Show / hide localhost listening ports">
+                                        <DockPanel>
+                                            <TextBlock x:Name="HdrDevPorts" Text="LOCAL PORTS" FontSize="9.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <TextBlock x:Name="DevPortsSummaryText" Text="" FontSize="9.5" Margin="0,0,6,0" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                                                <Path x:Name="DevPortsChevronPath" Width="7" Height="7" Stretch="Uniform" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4,8 L10,14 L16,8"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                    <StackPanel x:Name="DevPortsList" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Collapsible Focus Timer -->
+                            <StackPanel x:Name="FocusTimerSection">
+                                <Rectangle x:Name="DivFocusTimer" Height="1" Margin="0,10,0,7"/>
+                                <Button x:Name="FocusTimerToggleBtn" Style="{StaticResource SectionToggleBtn}" Click="FocusTimerToggleBtn_Click" ToolTip="Show / hide Focus Timer">
+                                    <DockPanel>
+                                        <TextBlock x:Name="HdrFocusTimer" Text="FOCUS TIMER" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <TextBlock x:Name="FocusSummaryText" Text="25:00" FontSize="10" Margin="0,0,6,0" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                                            <Path x:Name="FocusChevronPath" Width="8" Height="8" Stretch="Uniform" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4,8 L10,14 L16,8"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                                <Border x:Name="FocusTimerBody" CornerRadius="10" Padding="9,8" Margin="0,5,0,0" BorderThickness="1">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,6">
+                                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <Button x:Name="FocusStartPauseBtn" Style="{StaticResource AdvisorChipBtn}" Content="Start" Padding="10,3" Margin="0,0,5,0" Click="FocusStartPauseBtn_Click"/>
+                                                <Button x:Name="FocusResetBtn" Style="{StaticResource AdvisorChipBtn}" Content="Reset" Padding="8,3" Click="FocusResetBtn_Click"/>
+                                            </StackPanel>
+                                            <TextBlock x:Name="FocusCountdownText" Text="25:00" FontSize="19" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                        <UniformGrid Columns="3">
+                                            <Button x:Name="FocusPreset25Btn" Style="{StaticResource AdvisorChipBtn}" Content="25m Focus" Margin="0,0,4,0" Click="FocusPreset25Btn_Click"/>
+                                            <Button x:Name="FocusPreset50Btn" Style="{StaticResource AdvisorChipBtn}" Content="50m Deep" Margin="0,0,4,0" Click="FocusPreset50Btn_Click"/>
+                                            <Button x:Name="FocusPreset5Btn" Style="{StaticResource AdvisorChipBtn}" Content="5m Break" Click="FocusPreset5Btn_Click"/>
+                                        </UniformGrid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Top CPU Consumers (Replaces obsolete AI/API section) -->
+                            <StackPanel x:Name="CpuMonitorSection">
+                                <Rectangle x:Name="DivCpuMonitor" Height="1" Margin="0,10,0,7"/>
+                                <DockPanel Margin="0,0,0,2">
+                                    <Button x:Name="CpuMonitorRefreshBtn"
+                                            Style="{StaticResource IconActionBtn}"
+                                            Padding="5,2"
+                                            DockPanel.Dock="Right"
+                                            HorizontalAlignment="Right"
+                                            AutomationProperties.Name="Refresh CPU consumers"
+                                            Click="CpuMonitorRefreshBtn_Click"
+                                            ToolTip="Refresh CPU process sample">
+                                        <Path x:Name="CpuRefreshIconPath"
+                                              Width="9.5"
+                                              Height="9.5"
+                                              Stretch="Uniform"
+                                              Data="M17.65,6.35 C16.2,4.9 14.21,4 12,4 C7.58,4 4.01,7.58 4.01,12 C4.01,16.42 7.58,20 12,20 C15.73,20 18.84,17.45 19.73,14 L17.65,14 C16.83,16.33 14.61,18 12,18 C8.69,18 6,15.31 6,12 C6,8.69 8.69,6 12,6 C13.66,6 15.14,6.69 16.22,7.78 L13,11 L20,11 L20,4 L17.65,6.35 Z"/>
+                                    </Button>
+                                    <Button x:Name="CpuMonitorToggleBtn"
+                                            Style="{StaticResource SectionToggleBtn}"
+                                            Click="CpuMonitorToggleBtn_Click"
+                                            AutomationProperties.Name="Toggle Top CPU Consumers"
+                                            ToolTip="Top CPU consumers (total-system %, matching Task Manager)">
+                                        <DockPanel>
+                                            <TextBlock x:Name="HdrCpuMonitor" Text="TOP CPU" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <TextBlock x:Name="CpuMonitorSummaryText" Text="Sampling…" FontSize="10" Margin="0,0,6,0" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                                                <Path x:Name="CpuMonitorChevronPath" Width="8" Height="8" Stretch="Uniform" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4,8 L10,14 L16,8"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                </DockPanel>
+                                <StackPanel x:Name="CpuMonitorBody" Margin="0,4,0,0">
+                                    <StackPanel x:Name="CpuMonitorList"/>
+                                    <TextBlock x:Name="CpuMonitorFootnoteText"
+                                               Text=""
+                                               FontSize="9.2"
+                                               Margin="0,3,0,0"
+                                               Typography.NumeralAlignment="Tabular"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Collapsible Clipboard Manager -->
+                            <StackPanel x:Name="ClipboardSection">
+                                <Rectangle x:Name="DivClipboard" Height="1" Margin="0,10,0,7"/>
+                                <Button x:Name="ClipboardToggleBtn"
+                                        Style="{StaticResource SectionToggleBtn}"
+                                        Click="ClipboardToggleBtn_Click"
+                                        AutomationProperties.Name="Toggle Clipboard Manager"
+                                        ToolTip="Show / hide local Clipboard Manager">
+                                    <DockPanel>
+                                        <TextBlock x:Name="HdrClipboard" Text="CLIPBOARD" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <TextBlock x:Name="ClipboardSummaryText" Text="0 items" FontSize="10" Margin="0,0,6,0" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                                            <Path x:Name="ClipboardChevronPath" Width="8" Height="8" Stretch="Uniform" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4,8 L10,14 L16,8"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                                <StackPanel x:Name="ClipboardBody" Margin="0,6,0,0">
+                                    <DockPanel Margin="0,0,0,5">
+                                        <Button x:Name="ClipboardClearBtn"
+                                                Style="{StaticResource IconActionBtn}"
+                                                Padding="6,3"
+                                                DockPanel.Dock="Right"
+                                                Margin="5,0,0,0"
+                                                Click="ClipboardClearBtn_Click"
+                                                AutomationProperties.Name="Clear unpinned clipboard items"
+                                                ToolTip="Clear all unpinned clipboard items">
+                                            <TextBlock x:Name="ClipboardClearText" Text="Clear" FontSize="9.8" FontWeight="Medium"/>
+                                        </Button>
+                                        <Grid>
+                                            <TextBox x:Name="ClipboardSearchBox"
+                                                     Height="24"
+                                                     FontSize="10.5"
+                                                     Padding="7,2,20,2"
+                                                     BorderThickness="1"
+                                                     VerticalContentAlignment="Center"
+                                                     AutomationProperties.Name="Search clipboard history"
+                                                     TextChanged="ClipboardSearchBox_TextChanged"
+                                                     PreviewKeyDown="ClipboardSearchBox_PreviewKeyDown"/>
+                                            <TextBlock x:Name="ClipboardSearchPlaceholder"
+                                                       Text="Search clipboard…"
+                                                       FontSize="10"
+                                                       Margin="8,0,0,0"
+                                                       VerticalAlignment="Center"
+                                                       IsHitTestVisible="False"/>
+                                        </Grid>
+                                    </DockPanel>
+
+                                    <StackPanel x:Name="ClipboardFilterRow" Orientation="Horizontal" Margin="0,0,0,5">
+                                        <Button x:Name="ClipFilterAllBtn" Style="{StaticResource FilterChipBtn}" Content="All" Margin="0,0,4,0" Click="ClipFilterAllBtn_Click"/>
+                                        <Button x:Name="ClipFilterPinnedBtn" Style="{StaticResource FilterChipBtn}" Content="Pinned" Margin="0,0,4,0" Click="ClipFilterPinnedBtn_Click"/>
+                                        <Button x:Name="ClipFilterUrlBtn" Style="{StaticResource FilterChipBtn}" Content="URL" Margin="0,0,4,0" Click="ClipFilterUrlBtn_Click"/>
+                                        <Button x:Name="ClipFilterCodeBtn" Style="{StaticResource FilterChipBtn}" Content="Code" Margin="0,0,4,0" Click="ClipFilterCodeBtn_Click"/>
+                                        <Button x:Name="ClipFilterTextBtn" Style="{StaticResource FilterChipBtn}" Content="Text" Click="ClipFilterTextBtn_Click"/>
+                                    </StackPanel>
+
+                                    <ScrollViewer x:Name="ClipboardScroll"
+                                                  MaxHeight="210"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled">
+                                        <StackPanel x:Name="ClipboardListPanel"/>
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Collapsible Local-First Notes Workspace -->
+                            <StackPanel x:Name="ScratchpadSection">
+                                <Rectangle x:Name="DivScratchpad" Height="1" Margin="0,10,0,7"/>
+                                <Button x:Name="ScratchpadToggleBtn"
+                                        Style="{StaticResource SectionToggleBtn}"
+                                        Click="ScratchpadToggleBtn_Click"
+                                        AutomationProperties.Name="Toggle Notes Workspace"
+                                        ToolTip="Show / hide local Notes workspace">
+                                    <DockPanel>
+                                        <TextBlock x:Name="HdrScratchpad" Text="NOTES" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <TextBlock x:Name="NotesSaveStateText" Text="Saved" FontSize="9.5" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="ScratchpadSummaryText" Text="1 note" FontSize="10" Margin="0,0,6,0" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                                            <Path x:Name="ScratchpadChevronPath" Width="8" Height="8" Stretch="Uniform" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4,8 L10,14 L16,8"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+
+                                <StackPanel x:Name="ScratchpadBody" Margin="0,6,0,0">
+                                    <!-- Notes Search & New Note Bar -->
+                                    <DockPanel Margin="0,0,0,5">
+                                        <Button x:Name="NoteNewBtn"
+                                                Style="{StaticResource FilterChipBtn}"
+                                                Content="+ New"
+                                                DockPanel.Dock="Right"
+                                                Margin="5,0,0,0"
+                                                Padding="8,3"
+                                                Click="NoteNewBtn_Click"
+                                                AutomationProperties.Name="Create new note"
+                                                ToolTip="New note (Ctrl+N)"/>
+                                        <Button x:Name="NoteUndoDeleteBtn"
+                                                Style="{StaticResource FilterChipBtn}"
+                                                Content="Undo"
+                                                DockPanel.Dock="Right"
+                                                Margin="5,0,0,0"
+                                                Padding="7,3"
+                                                Visibility="Collapsed"
+                                                Click="NoteUndoDeleteBtn_Click"
+                                                ToolTip="Restore last deleted note"/>
+                                        <Grid>
+                                            <TextBox x:Name="NotesSearchBox"
+                                                     Height="24"
+                                                     FontSize="10.5"
+                                                     Padding="7,2,6,2"
+                                                     BorderThickness="1"
+                                                     VerticalContentAlignment="Center"
+                                                     AutomationProperties.Name="Search notes"
+                                                     TextChanged="NotesSearchBox_TextChanged"
+                                                     PreviewKeyDown="NotesSearchBox_PreviewKeyDown"/>
+                                            <TextBlock x:Name="NotesSearchPlaceholder"
+                                                       Text="Filter notes…"
+                                                       FontSize="10"
+                                                       Margin="8,0,0,0"
+                                                       VerticalAlignment="Center"
+                                                       IsHitTestVisible="False"/>
+                                        </Grid>
+                                    </DockPanel>
+
+                                    <!-- Quick Note Switcher Strip -->
+                                    <ScrollViewer MaxHeight="76"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled"
+                                                  Margin="0,0,0,5">
+                                        <StackPanel x:Name="NotesListPanel"/>
+                                    </ScrollViewer>
+
+                                    <!-- Active Note Editor / Preview Card -->
+                                    <Border x:Name="ActiveNoteBorder" CornerRadius="10" BorderThickness="1" Padding="8,7">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,5">
+                                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                                    <Button x:Name="NoteModeToggleBtn" Style="{StaticResource IconActionBtn}" Padding="5,2" Click="NoteModeToggleBtn_Click" ToolTip="Toggle Markdown preview">
+                                                        <TextBlock x:Name="NoteModeToggleText" Text="Preview" FontSize="9.5" FontWeight="Medium"/>
+                                                    </Button>
+                                                    <Button x:Name="NotePinBtn" Style="{StaticResource IconActionBtn}" Padding="4,2" Click="NotePinBtn_Click" ToolTip="Pin / unpin note">
+                                                        <TextBlock x:Name="NotePinText" Text="Pin" FontSize="9.5"/>
+                                                    </Button>
+                                                    <Button x:Name="NoteCopyAllBtn" Style="{StaticResource IconActionBtn}" Padding="4,2" Click="NoteCopyAllBtn_Click" ToolTip="Copy entire note">
+                                                        <TextBlock x:Name="NoteCopyAllText" Text="Copy" FontSize="9.5"/>
+                                                    </Button>
+                                                    <Button x:Name="NoteDeleteBtn" Style="{StaticResource IconActionBtn}" Padding="4,2" Click="NoteDeleteBtn_Click" ToolTip="Delete note (with Undo)">
+                                                        <TextBlock x:Name="NoteDeleteText" Text="Del" FontSize="9.5"/>
+                                                    </Button>
+                                                </StackPanel>
+                                                <TextBox x:Name="ActiveNoteTitleBox"
+                                                         FontSize="11.2"
+                                                         FontWeight="SemiBold"
+                                                         BorderThickness="0"
+                                                         Background="Transparent"
+                                                         Padding="0,1,4,1"
+                                                         VerticalContentAlignment="Center"
+                                                         AutomationProperties.Name="Note title"
+                                                         TextChanged="ActiveNoteTitleBox_TextChanged"
+                                                         PreviewKeyDown="ActiveNoteTitleBox_PreviewKeyDown"/>
+                                            </DockPanel>
+
+                                            <TextBox x:Name="ScratchpadBox"
+                                                     Height="104"
+                                                     AcceptsReturn="True"
+                                                     AcceptsTab="True"
+                                                     TextWrapping="Wrap"
+                                                     VerticalScrollBarVisibility="Auto"
+                                                     FontSize="10.8"
+                                                     Padding="6,5"
+                                                     BorderThickness="1"
+                                                     AutomationProperties.Name="Note content editor"
+                                                     TextChanged="ScratchpadBox_TextChanged"
+                                                     PreviewKeyDown="ScratchpadBox_PreviewKeyDown"
+                                                     ToolTip="Markdown supported: # Heading, - item, - [ ] task, `code` (auto-saved locally)"/>
+
+                                            <ScrollViewer x:Name="NotePreviewScroll"
+                                                          MaxHeight="132"
+                                                          MinHeight="68"
+                                                          VerticalScrollBarVisibility="Auto"
+                                                          HorizontalScrollBarVisibility="Disabled"
+                                                          Visibility="Collapsed">
+                                                <StackPanel x:Name="NotePreviewPanel"/>
+                                            </ScrollViewer>
+
+                                            <DockPanel Margin="0,4,0,0">
+                                                <TextBlock x:Name="NoteTimestampsText"
+                                                           Text=""
+                                                           FontSize="9.2"
+                                                           Typography.NumeralAlignment="Tabular"/>
+                                                <TextBlock x:Name="NoteFormatHintText"
+                                                           Text="MD: # · - [ ] · `code`"
+                                                           FontSize="9"
+                                                           DockPanel.Dock="Right"
+                                                           HorizontalAlignment="Right"/>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
                             </StackPanel>
 
                             <!-- Collapsible Secondary: Jalali Calendar -->
@@ -641,21 +1080,6 @@
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
-                            </StackPanel>
-
-                            <!-- Collapsible Secondary: AI / API Usage -->
-                            <StackPanel x:Name="AiSection">
-                                <Rectangle x:Name="DivAi" Height="1" Margin="0,10,0,7"/>
-                                <Button x:Name="AiToggleBtn" Style="{StaticResource SectionToggleBtn}" Click="AiToggleBtn_Click" ToolTip="Show / hide AI &amp; API usage">
-                                    <DockPanel>
-                                        <TextBlock x:Name="HdrAi" Text="AI &amp; API" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <TextBlock x:Name="AiSummaryText" Text="Checking…" FontSize="10" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                            <Path x:Name="AiChevronPath" Width="8" Height="8" Stretch="Uniform" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M4,8 L10,14 L16,8"/>
-                                        </StackPanel>
-                                    </DockPanel>
-                                </Button>
-                                <StackPanel x:Name="AiList" Margin="0,5,0,0"/>
                             </StackPanel>
 
                             <!-- Collapsible Secondary: Internet -->

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using Microsoft.Win32;
@@ -14,53 +15,69 @@ namespace Pebble.Services
 
         public string AppDataFolder { get; private set; }
         public string SettingsFilePath { get; private set; }
-        public string SecretsFilePath { get; private set; }
 
         public SettingsService()
         {
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             AppDataFolder = Path.Combine(localAppData, "Pebble");
             SettingsFilePath = Path.Combine(AppDataFolder, "settings.json");
-            SecretsFilePath = Path.Combine(AppDataFolder, "secrets.local.json");
+            AppLogger.Initialize(AppDataFolder);
+        }
+
+        public SettingsService(string customAppDataFolder)
+        {
+            AppDataFolder = customAppDataFolder;
+            SettingsFilePath = Path.Combine(AppDataFolder, "settings.json");
         }
 
         public AppSettings LoadSettings()
         {
-            bool settingsExist = File.Exists(SettingsFilePath);
+            bool settingsExist = File.Exists(SettingsFilePath) || File.Exists(SettingsFilePath + ".bak");
             if (settingsExist)
             {
-                try
+                bool recovered;
+                string json = AtomicFileHelper.ReadAllTextWithBackup(SettingsFilePath, out recovered);
+                if (!string.IsNullOrWhiteSpace(json))
                 {
-                    string json = File.ReadAllText(SettingsFilePath);
-                    AppSettings loaded = JsonHelper.Deserialize<AppSettings>(json);
-                    if (loaded != null)
+                    try
                     {
-                        if (loaded.Modules == null)
+                        AppSettings loaded = JsonHelper.Deserialize<AppSettings>(json);
+                        if (loaded != null)
                         {
-                            loaded.Modules = new ModuleVisibilitySettings();
+                            NormalizeSettings(loaded);
+                            loaded.AutoStartWithWindows = IsAutoStartEnabled();
+                            if (recovered)
+                            {
+                                AppLogger.Warn("Settings", "Recovered settings.json from backup.");
+                                SaveSettings(loaded);
+                            }
+                            return loaded;
                         }
-                        if (loaded.Opacity < 0.45 || loaded.Opacity > 1.0)
-                        {
-                            loaded.Opacity = 0.94;
-                        }
-                        if (loaded.WidgetScale < 0.85 || loaded.WidgetScale > 1.35)
-                        {
-                            loaded.WidgetScale = 1.0;
-                        }
-                        if (loaded.TelemetryIntervalSeconds != 1 && loaded.TelemetryIntervalSeconds != 2 && loaded.TelemetryIntervalSeconds != 4)
-                        {
-                            loaded.TelemetryIntervalSeconds = 2;
-                        }
-                        if (loaded.ProcessCount < 2 || loaded.ProcessCount > 10)
-                        {
-                            loaded.ProcessCount = 4;
-                        }
-                        loaded.AutoStartWithWindows = IsAutoStartEnabled();
-                        return loaded;
                     }
-                }
-                catch
-                {
+                    catch (Exception ex)
+                    {
+                        AppLogger.Error("Settings", "Failed to parse settings.json; attempting backup.", ex);
+                        string bakPath = SettingsFilePath + ".bak";
+                        if (!recovered && File.Exists(bakPath))
+                        {
+                            try
+                            {
+                                string bakJson = File.ReadAllText(bakPath);
+                                AppSettings fromBak = JsonHelper.Deserialize<AppSettings>(bakJson);
+                                if (fromBak != null)
+                                {
+                                    NormalizeSettings(fromBak);
+                                    fromBak.AutoStartWithWindows = IsAutoStartEnabled();
+                                    SaveSettings(fromBak);
+                                    return fromBak;
+                                }
+                            }
+                            catch (Exception bakEx)
+                            {
+                                AppLogger.Error("Settings", "Backup settings parse also failed.", bakEx);
+                            }
+                        }
+                    }
                 }
             }
 
@@ -78,57 +95,95 @@ namespace Pebble.Services
             return defaults;
         }
 
+        private static void NormalizeSettings(AppSettings s)
+        {
+            if (s.Modules == null)
+            {
+                s.Modules = new ModuleVisibilitySettings();
+            }
+            if (s.Opacity < 0.45 || s.Opacity > 1.0)
+            {
+                s.Opacity = 0.94;
+            }
+            if (s.WidgetScale < 0.85 || s.WidgetScale > 1.35)
+            {
+                s.WidgetScale = 1.0;
+            }
+            if (s.TelemetryIntervalSeconds != 1 && s.TelemetryIntervalSeconds != 2 && s.TelemetryIntervalSeconds != 4)
+            {
+                s.TelemetryIntervalSeconds = 2;
+            }
+            if (s.ProcessCount < 2 || s.ProcessCount > 10)
+            {
+                s.ProcessCount = 4;
+            }
+            if (s.CpuMonitorCount < 3 || s.CpuMonitorCount > 15)
+            {
+                s.CpuMonitorCount = 6;
+            }
+            if (s.CpuMonitorIntervalSeconds < 1 || s.CpuMonitorIntervalSeconds > 10)
+            {
+                s.CpuMonitorIntervalSeconds = 3;
+            }
+            if (s.ClipboardMaxItems < 10 || s.ClipboardMaxItems > 200)
+            {
+                s.ClipboardMaxItems = 50;
+            }
+            if (s.AdvisorRamThresholdPercent < 65 || s.AdvisorRamThresholdPercent > 95)
+            {
+                s.AdvisorRamThresholdPercent = 85;
+            }
+            if (s.AdvisorCpuThresholdPercent < 65 || s.AdvisorCpuThresholdPercent > 95)
+            {
+                s.AdvisorCpuThresholdPercent = 85;
+            }
+            if (s.AdvisorSingleProcessCpuPercent < 20 || s.AdvisorSingleProcessCpuPercent > 90)
+            {
+                s.AdvisorSingleProcessCpuPercent = 40;
+            }
+            if (s.AdvisorGpuVramThresholdPercent < 70 || s.AdvisorGpuVramThresholdPercent > 98)
+            {
+                s.AdvisorGpuVramThresholdPercent = 90;
+            }
+            if (s.AdvisorGpuTempThresholdC < 70 || s.AdvisorGpuTempThresholdC > 98)
+            {
+                s.AdvisorGpuTempThresholdC = 85;
+            }
+            if (s.AdvisorDiskFreeThresholdGb < 2.0 || s.AdvisorDiskFreeThresholdGb > 50.0)
+            {
+                s.AdvisorDiskFreeThresholdGb = 10.0;
+            }
+            if (s.AdvisorSustainedSeconds < 5 || s.AdvisorSustainedSeconds > 60)
+            {
+                s.AdvisorSustainedSeconds = 15;
+            }
+            if (s.AdvisorIgnoredApps == null)
+            {
+                s.AdvisorIgnoredApps = new List<string>();
+            }
+            if (s.AwakeDurationMinutes != 0 &&
+                s.AwakeDurationMinutes != 30 &&
+                s.AwakeDurationMinutes != 60 &&
+                s.AwakeDurationMinutes != 120)
+            {
+                s.AwakeDurationMinutes = 60;
+            }
+        }
+
         public void SaveSettings(AppSettings settings)
         {
+            if (settings == null)
+            {
+                return;
+            }
             try
             {
-                Directory.CreateDirectory(AppDataFolder);
                 string json = JsonHelper.Serialize(settings);
-                File.WriteAllText(SettingsFilePath, json);
+                AtomicFileHelper.WriteAllTextAtomic(SettingsFilePath, json, true);
             }
-            catch
+            catch (Exception ex)
             {
-            }
-        }
-
-        public LocalAiSecrets LoadSecrets()
-        {
-            LocalAiSecrets secrets = new LocalAiSecrets();
-            try
-            {
-                if (File.Exists(SecretsFilePath))
-                {
-                    string json = File.ReadAllText(SecretsFilePath);
-                    LocalAiSecrets parsed = JsonHelper.Deserialize<LocalAiSecrets>(json);
-                    if (parsed != null)
-                    {
-                        secrets = parsed;
-                    }
-                }
-            }
-            catch
-            {
-            }
-
-            if (string.IsNullOrWhiteSpace(secrets.OllamaBaseUrl))
-            {
-                string envHost = Environment.GetEnvironmentVariable("OLLAMA_HOST");
-                secrets.OllamaBaseUrl = string.IsNullOrWhiteSpace(envHost) ? "http://127.0.0.1:11434" : envHost.Trim();
-            }
-
-            return secrets;
-        }
-
-        public void SaveSecrets(LocalAiSecrets secrets)
-        {
-            try
-            {
-                Directory.CreateDirectory(AppDataFolder);
-                string json = JsonHelper.Serialize(secrets);
-                File.WriteAllText(SecretsFilePath, json);
-            }
-            catch
-            {
+                AppLogger.Error("Settings", "Failed to save settings.json", ex);
             }
         }
 
@@ -159,7 +214,6 @@ namespace Pebble.Services
                     byte[] data = key.GetValue(RunValueName) as byte[];
                     if (data != null && data.Length >= 1)
                     {
-                        // Windows StartupApproved: 0x02 or 0x06 = Enabled; 0x03 or odd values = Disabled by user/Task Manager
                         return data[0] != 0x02 && data[0] != 0x06;
                     }
                 }
@@ -201,7 +255,6 @@ namespace Pebble.Services
                     }
                 }
 
-                // Keep Windows Task Manager StartupApproved state consistent
                 using (RegistryKey approved = Registry.CurrentUser.OpenSubKey(StartupApprovedRunPath, true))
                 {
                     if (approved != null)
@@ -223,8 +276,9 @@ namespace Pebble.Services
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                AppLogger.Warn("Settings", "Could not update auto-start registry key: " + ex.Message);
             }
         }
     }
